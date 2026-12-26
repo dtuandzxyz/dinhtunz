@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "dinhtunz",
+  "name": "dtuandzxyz/dinhtunz",
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
   "assets": {
@@ -24,7 +24,7 @@
     {
       "binding": "DB",
       "database_name": "dinhtunz-ai-db",
-      "database_id": "e412c80e-7283-4371-833d-df503851aa4c"
+      "database_id": "19daa84e-6bce-4a53-8871-ebf139955506"
     }
   ],
   "observability": {
