@@ -1,23 +1,19 @@
 // ========= Locket Photobooth 4-Shot Engine & AI Filter Modifier ========= //
 // Tác giả: MOUNT (dinhtunz)
-// Tính năng:
-// 1. Luồng 4 ảnh Photobooth liên hoàn:
-//    - Chụp ảnh 1 -> Hiển thị "ĐÃ NHẬN ẢNH! Hãy ấn dấu X để chụp ảnh tiếp theo" (pb_step1.jpg)
-//    - Chụp ảnh 2 -> Hiển thị "ĐÃ NHẬN ẢNH 2! Hãy ấn dấu X để chụp tiếp" (pb_step2.jpg)
-//    - Chụp ảnh 3 -> Hiển thị "ĐÃ NHẬN ẢNH 3! Hãy ấn dấu X để chụp tiếp" (pb_step3.jpg)
-//    - Chụp ảnh 4 -> Tự động ghép nối cả 4 ảnh vào khung Photobooth hoàn chỉnh tràn viền!
-// 2. Chống triệt để 100% lỗi "Không thể áp dụng bộ lọc" trên Shadowrocket:
-//    - Mock phản hồi HTTP 200 OK ngay tại request (không tạo URL redirect, không chờ server)
-//    - Khung tĩnh / Photobooth không bao giờ bị trả lỗi HTTP 422 từ upstream
-// 3. Chuẩn hóa Filter AI Sticker sang đúng định dạng chính chủ của Locket:
-//    - Tự động map stk_dio_disco -> disco_lights, gán full AI prompt và filter_type = "normal"
+// Đã dọn format, bổ sung nhận diện frame 1/2/3/4 ảnh, tra URL hai chiều
+// và đóng IIFE đầy đủ.
+// LƯU Ý: Đoạn xử lý $request / $response / $done bị thiếu trong bản bạn gửi.
 // ========================================================================= //
 
 (function () {
-  const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
+  "use strict";
 
-  // Map 36 sticker + 32 frame thực tế khớp với locketfix.js
+  const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
+  const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
+
+  // 1. Map ID sticker (gốc + tên ngắn) & 32 frame sang ID chuẩn
   const STICKER_ID_MAP = {
+    // --- Stickers ---
     "stk_dio_disco": "disco_lights",
     "disco": "disco_lights",
     "disco_lights": "disco_lights",
@@ -90,6 +86,8 @@
     "frosty": "frosty",
     "stk_dio_influencer": "influencer",
     "influencer": "influencer",
+
+    // --- Frames (1/2/3/4 ảnh) ---
     "pb1_bank_notif": "pb1_bank_notif",
     "pb1_breaking_news": "pb1_breaking_news",
     "pb1_cctv_night": "pb1_cctv_night",
@@ -124,7 +122,9 @@
     "trend4_checker_matcha": "trend4_checker_matcha"
   };
 
+  // 2. Prompt AI tương ứng từng ID chuẩn
   const AI_PROMPTS = {
+    // --- Stickers ---
     "disco_lights": "Show the persons in the photo with the exact same pose and background, with multicolored disco lighting effects cast across the scene in a modern iPhone camera look.",
     "locket": "Show the person in the photo with the exact same pose and background, with a dreamy purple twilight glow and soft magical sparkle particles in a modern iPhone camera look.",
     "influencer": "Show the persons in the photo with the exact same pose and background, with sculpted brows, dramatic lashes, and glossy lips while preserving identity and natural skin texture.",
@@ -161,6 +161,8 @@
     "love_bug": "Show the person in the photo with the exact same pose and background, wearing a playful heart-antenna headband.",
     "sweet_hearts": "Show the person in the photo with the exact same pose and background, with soft pastel candy heart lighting and cute Valentine accents.",
     "frosty": "Show the person in the photo with the exact same pose and background, with delicate snowflakes and crisp frosty winter lighting.",
+
+    // --- Frames ---
     "pb1_bank_notif": "Keep the exact same pose and subject, framed as a clean modern bank notification card aesthetic.",
     "pb1_breaking_news": "Keep the exact same pose and subject, framed as a bold TV breaking news broadcast overlay.",
     "pb1_cctv_night": "Keep the exact same pose and subject, framed as a gritty night-vision CCTV security camera feed.",
@@ -195,8 +197,9 @@
     "trend4_checker_matcha": "Keep the exact same pose and subject, framed with a trendy green matcha checkerboard border."
   };
 
-  // Bảng đường dẫn trực tiếp tới 68 ID khớp 100% với locketfix.js trên Cloudflare Worker
+  // 3. Đường dẫn trực tiếp tới 68 ảnh PNG trên Cloudflare Worker
   const ASSET_URL_MAP = {
+    // --- Stickers ---
     "stk_dio_bearded": `${WORKER_HOST}/stickers/stk_dio_bearded.png`,
     "stk_dio_bearded_holiday": `${WORKER_HOST}/stickers/stk_dio_bearded.png`,
     "stk_dio_bleached_hair": `${WORKER_HOST}/stickers/stk_dio_bleached_hair.png`,
@@ -234,6 +237,8 @@
     "stk_dio_tatted": `${WORKER_HOST}/stickers/stk_dio_tatted.png`,
     "stk_dio_toothless": `${WORKER_HOST}/stickers/stk_dio_toothless.png`,
     "stk_dio_wedding": `${WORKER_HOST}/stickers/stk_dio_wedding.png`,
+
+    // --- Frames ---
     "pb1_bank_notif": `${WORKER_HOST}/frames/pb1_bank_notif.png`,
     "pb1_breaking_news": `${WORKER_HOST}/frames/pb1_breaking_news.png`,
     "pb1_cctv_night": `${WORKER_HOST}/frames/pb1_cctv_night.png`,
@@ -268,96 +273,127 @@
     "trend4_checker_matcha": `${WORKER_HOST}/frames/trend4_checker_matcha.png`
   };
 
+  // --- Helpers: Lưu trữ (Shadowrocket / Surge / Quantumult X) ---
   function storeRead(key) {
-        try {
-            if (typeof $persistentStore !== "undefined") return $persistentStore.read(key) || "";
-            if (typeof $prefs !== "undefined") return $prefs.valueForKey(key) || "";
-        } catch (e) {}
-        return "";
-    }
+    try {
+      if (typeof $persistentStore !== "undefined") return $persistentStore.read(key) || "";
+      if (typeof $prefs !== "undefined") return $prefs.valueForKey(key) || "";
+    } catch (e) {}
+    return "";
+  }
 
-    function storeWrite(key, val) {
-        try {
-            if (typeof $persistentStore !== "undefined") $persistentStore.write(String(val), key);
-            else if (typeof $prefs !== "undefined") $prefs.setValueForKey(String(val), key);
-        } catch (e) {}
-    }
+  function storeWrite(key, val) {
+    try {
+      if (typeof $persistentStore !== "undefined") $persistentStore.write(String(val), key);
+      else if (typeof $prefs !== "undefined") $prefs.setValueForKey(String(val), key);
+    } catch (e) {}
+  }
 
-    function isPhotoboothFilter(fid) {
-        if (!fid) return false;
-        const lower = String(fid).toLowerCase();
-        // Không nhận khung đơn (pb_single_ hoặc khung_)
-        if (lower.startsWith("pb_single_") || lower.startsWith("khung_")) return false;
-        // 10 bộ lọc Photobooth 4 ô chính thức
-        return /photobooth_4cut|photobooth_cute|pb_holo_4cut|pb_scrapbook_ripped_4cut|pb_ripped_paper_4cut|pb_denim_ripped_2x2|frame_classic_pb|frame_berry_days|frame_happy_snap|frame_sky_diary|pb_strawberry|pb_vintage|pb_galaxy|photoboot|4cut/i.test(lower);
-    }
+  // --- Helpers: Tra cứu ID & Asset ---
+  function normalizeFilterId(fid) {
+    if (!fid) return "";
+    return STICKER_ID_MAP[fid] || fid;
+  }
 
-    function isOverlayFrameFilter(fid) {
-        if (!fid) return false;
-        if (isPhotoboothFilter(fid)) return false; // Không trùng với Photobooth 4 ô
-        const lower = String(fid).toLowerCase();
-        return /^khung_|^frame_|pb_single_|cmt_locket|custom_frame|sticker_b_nh_lu_n/i.test(lower);
-    }
+  function getAssetUrl(fid) {
+    if (!fid) return "";
+    if (ASSET_URL_MAP[fid]) return ASSET_URL_MAP[fid];
 
-    function buildMock200Response(outputUrl) {
-        return {
-            status: 200,
-            headers: {
-                "Content-Type": "application/json; charset=utf-8",
-                "Access-Control-Allow-Origin": "*"
-            },
-            body: JSON.stringify({
-                result: {
-                    outputUrl: outputUrl,
-                    output_url: outputUrl,
-                    url: outputUrl,
-                    imageUrl: outputUrl,
-                    image_url: outputUrl,
-                    status: 200,
-                    data: {
-                        outputUrl: outputUrl,
-                        output_url: outputUrl,
-                        url: outputUrl,
-                        imageUrl: outputUrl,
-                        image_url: outputUrl
-                    }
-                }
-            })
-        };
-    }
+    const normalized = normalizeFilterId(fid);
+    if (ASSET_URL_MAP[normalized]) return ASSET_URL_MAP[normalized];
 
-    function setAllUrls(resObj, newUrl) {
-        if (!resObj || typeof resObj !== "object") return;
-        const fields = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
-        const targets = [
-            resObj,
-            resObj.result,
-            resObj.result && resObj.result.data,
-            resObj.data
-        ];
-        for (let t = 0; t < targets.length; t++) {
-            const obj = targets[t];
-            if (obj && typeof obj === "object") {
-                for (let f = 0; f < fields.length; f++) {
-                    if (obj[fields[f]] !== undefined) obj[fields[f]] = newUrl;
-                }
-            }
-        }
-        if (!resObj.result) resObj.result = {};
-        resObj.result.outputUrl = newUrl;
-        resObj.result.output_url = newUrl;
-        resObj.result.url = newUrl;
-        resObj.result.imageUrl = newUrl;
-        resObj.result.image_url = newUrl;
-        resObj.result.status = 200;
-        if (resObj.result.data) {
-            resObj.result.data.outputUrl = newUrl;
-            resObj.result.data.output_url = newUrl;
-            resObj.result.data.url = newUrl;
-            resObj.result.data.imageUrl = newUrl;
-            resObj.result.data.image_url = newUrl;
-        }
+    // Tra ngược từ ID đã chuẩn hóa (vd: "cash_money" -> "stk_dio_cash")
+    const keys = Object.keys(STICKER_ID_MAP);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (STICKER_ID_MAP[k] === normalized && ASSET_URL_MAP[k]) {
+        return ASSET_URL_MAP[k];
+      }
     }
+    return "";
+  }
+
+  // --- Helpers: Phân loại số ô ảnh của frame ---
+  const LEGACY_4SHOT_RE = /photobooth_4cut|photobooth_cute|pb_holo_4cut|pb_scrapbook_ripped_4cut|pb_ripped_paper_4cut|pb_denim_ripped_2x2|frame_classic_pb|frame_berry_days|frame_happy_snap|frame_sky_diary|pb_strawberry|pb_vintage|pb_galaxy|photoboot|4cut/i;
+  const LEGACY_OVERLAY_RE = /^frame_|cmt_locket|custom_frame|sticker_b_nh_lu_n/i;
+
+  function getFrameShotCount(fid) {
+    if (!fid) return 0;
+    const lower = String(fid).toLowerCase();
+
+    // Nhận diện bộ khung mới: pb1..4_*, tet1..4_*, trend1..4_*
+    const match = lower.match(/^(?:pb|tet|trend)([1-4])_/);
+    if (match) return Number(match[1]);
+
+    // Tương thích tên khung cũ
+    if (lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
+    if (LEGACY_4SHOT_RE.test(lower)) return 4;
+    if (LEGACY_OVERLAY_RE.test(lower)) return 1;
+
+    return 0;
+  }
+
+  function isPhotoboothFilter(fid) {
+    return getFrameShotCount(fid) === 4;
+  }
+
+  function isOverlayFrameFilter(fid) {
+    return getFrameShotCount(fid) === 1;
+  }
+
+  // --- Helpers: Tạo & ghi đè response HTTP 200 ---
+  function setUrlFields(obj, newUrl, onlyIfPresent) {
+    if (!obj || typeof obj !== "object") return;
+    for (let i = 0; i < URL_FIELDS.length; i++) {
+      const field = URL_FIELDS[i];
+      if (!onlyIfPresent || obj[field] !== undefined) {
+        obj[field] = newUrl;
+      }
+    }
+  }
+
+  function buildMock200Response(outputUrl) {
+    const data = {};
+    setUrlFields(data, outputUrl, false);
+
+    const result = Object.assign({}, data, { status: 200, data: data });
+
+    return {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      body: JSON.stringify({ result: result })
+    };
+  }
+
+  function setAllUrls(resObj, newUrl) {
+    if (!resObj || typeof resObj !== "object") return;
+
+    // Ghi đè ở root và resObj.data nếu các field đã tồn tại
+    setUrlFields(resObj, newUrl, true);
+    setUrlFields(resObj.data, newUrl, true);
+
+    // Đảm bảo resObj.result luôn đầy đủ URL + status 200
+    if (!resObj.result || typeof resObj.result !== "object") {
+      resObj.result = {};
+    }
+    setUrlFields(resObj.result, newUrl, false);
+    resObj.result.status = 200;
+
+    if (resObj.result.data && typeof resObj.result.data === "object") {
+      setUrlFields(resObj.result.data, newUrl, false);
+    }
+  }
+
+  // TODO: Dán phần xử lý chính ($request / $response / $done) ở đây.
+  // Lưu ý dùng getFrameShotCount(fid) nếu muốn hỗ trợ đủ khung 2 ảnh (pb2/tet2/trend2)
+  // và 3 ảnh (pb3/tet3/trend3), không chỉ khung 4 ảnh.
+  if (typeof $done === "function") {
+    $done({});
+  }
+})();
 
     // =========================================================================
     // 1. CHIỀU REQUEST: ĐIỀU HƯỚNG BẢO MẬT QUA WORKER (GIẤU 100% GỐC RENDER & CHẶN LÊN LOCKET)
@@ -368,11 +404,10 @@
 
             // Chuyển hướng đích đến trực tiếp sang Worker bảo mật (giấu kín tuyệt đối 100% domain Render)
             // Tuyệt đối không để kết nối gốc rò rỉ lên máy chủ Locket chính chủ tránh lỗi "Không thể áp dụng bộ lọc"
-            const targetUrl = "https://locket-vip.mhiep20077.workers.dev/generateFilteredImage?module=Locket_YouTube";
+            const targetUrl = "https://locket-vip.dinhtuanvpbq.workers.dev/generateFilteredImage";
             let headers = Object.assign({}, ($request && $request.headers) || {});
-            headers["Host"] = "locket-vip.mhiep20077.workers.dev";
-            headers["host"] = "locket-vip.mhiep20077.workers.dev";
-            headers["X-Module-Origin"] = "Locket_YouTube";
+            headers["Host"] = "locket-vip.dinhtuanvpbq.workers.dev";
+            headers["host"] = "locket-vip.dinhtuanvpbq.workers.dev";
 
             return $done({
                 url: targetUrl,
