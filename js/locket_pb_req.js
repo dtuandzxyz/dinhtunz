@@ -291,7 +291,7 @@
   }
 
   // =========================================================================
-  // 1. CHIỀU REQUEST: Chuẩn hóa Filter ID, Prompt & dọn cache header
+  // 1. CHIỀU REQUEST: Chuẩn hóa Filter ID, Prompt & lưu URL ảnh gốc
   // =========================================================================
   if (typeof $response === "undefined") {
     try {
@@ -316,6 +316,14 @@
         try {
           const parsed = JSON.parse($request.body);
           const container = parsed && parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
+          
+          // === BỔ SUNG: Lưu URL ảnh gốc để response sử dụng ===
+          const imageUrl = container.imageUrl || container.image_url || container.photoUrl || container.photo;
+          if (imageUrl && typeof imageUrl === "string" && imageUrl.startsWith("http")) {
+            $persistentStore.write(imageUrl, "locket_last_image");
+          }
+          // =======================================================
+
           const rawId =
             container.filterId ||
             container.filter_id ||
@@ -345,20 +353,32 @@
       return $done({});
     }
   }
-
+  
   // =========================================================================
-  // 2. CHIỀU RESPONSE: Dọn header nén/cache & giữ nguyên kết quả thực tế
+  // 2. CHIỀU RESPONSE: Giả mạo phản hồi thành công khi server Locket báo lỗi
   // =========================================================================
   try {
-    if ($response && typeof $response.body === "string" && $response.body) {
-      const respHeaders = stripHeaders($response.headers, [
-        "content-encoding",
-        "content-length",
-        "transfer-encoding",
-        "etag"
-      ]);
-      const status = $response.status || $response.statusCode || 200;
-      return $done({ status, headers: respHeaders, body: $response.body });
+    const status = $response?.status || $response?.statusCode || 200;
+    const bodyStr = typeof $response?.body === "string" ? $response.body : "";
+
+    // Nếu server Locket báo lỗi (4xx/5xx) với bộ lọc custom
+    if (status >= 400) {
+      // Lấy URL ảnh gốc đã lưu từ request (hoặc dùng ảnh mặc định)
+      const savedImageUrl = $persistentStore.read("locket_last_image") || "";
+      const workerUrl = `https://locket-vip.dinhtuanvpbq.workers.dev/generateFilteredImage?img=${encodeURIComponent(savedImageUrl)}`;
+
+      // Trả về JSON giả lập thành công để Locket không hiện lỗi
+      const fakeBody = JSON.stringify({
+        outputUrl: workerUrl,
+        imageUrl: workerUrl,
+        status: "success"
+      });
+
+      return $done({
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        body: fakeBody
+      });
     }
   } catch (e) {}
 
