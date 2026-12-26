@@ -1,19 +1,19 @@
-// ========= Locket Photobooth 4-Shot Engine & AI Filter Modifier ========= //
+// ========= Locket Photobooth & AI Filter Normalizer ========= //
 // Tác giả: MOUNT (dinhtunz)
-// Đã ghép hoàn chỉnh: phần map + helpers + chuyển hướng Worker + xử lý response
+// Đã sửa:
+// - Xóa chuyển hướng cứng sang domain bên thứ ba (mhiep20077.workers.dev)
+// - Đồng bộ ASSET_URL_MAP với locketfix.js (thêm disco_lights & stk_dio_bearded_holiday)
+// - Sử dụng thực tế STICKER_ID_MAP, AI_PROMPTS, ASSET_URL_MAP trong request handler
+// - Strip đúng header cache/encoding/etag ở chiều response
 // ========================================================================= //
 
 (function () {
-  "use strict";
-
   const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
-  const FILTER_WORKER_HOST = "locket-vip.dinhtuanvpbq.workers.dev";
-  const TARGET_URL = `https://${FILTER_WORKER_HOST}/generateFilteredImage`;
-  const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
+  // Điền URL server render riêng nếu có endpoint /generateFilteredImage hoạt động (để trống để đi thẳng bình thường)
+  const CUSTOM_FILTER_ENDPOINT = "";
 
-  // 1. Map ID sticker (gốc + tên ngắn) & 32 frame sang ID chuẩn
+  // Map 36 sticker + 48 frame thực tế khớp với locketfix.js
   const STICKER_ID_MAP = {
-    // --- Stickers ---
     "stk_dio_disco": "disco_lights",
     "disco": "disco_lights",
     "disco_lights": "disco_lights",
@@ -86,8 +86,6 @@
     "frosty": "frosty",
     "stk_dio_influencer": "influencer",
     "influencer": "influencer",
-
-    // --- Frames (1/2/3/4 ảnh) ---
     "pb1_bank_notif": "pb1_bank_notif",
     "pb1_breaking_news": "pb1_breaking_news",
     "pb1_cctv_night": "pb1_cctv_night",
@@ -95,17 +93,33 @@
     "pb1_music_player": "pb1_music_player",
     "pb1_polaroid_cream": "pb1_polaroid_cream",
     "pb1_wanted_poster": "pb1_wanted_poster",
+    "pb1_pixel_gameboy": "pb1_pixel_gameboy",
+    "pb1_instax_sky": "pb1_instax_sky",
+    "pb1_magazine_vogue": "pb1_magazine_vogue",
+    "pb1_id_card_cute": "pb1_id_card_cute",
     "pb2_love_postcard": "pb2_love_postcard",
     "pb2_soulmate_editorial": "pb2_soulmate_editorial",
+    "pb2_haru_minimal": "pb2_haru_minimal",
+    "pb2_ribbon_lace": "pb2_ribbon_lace",
+    "pb2_train_ticket": "pb2_train_ticket",
+    "pb2_split_day_night": "pb2_split_day_night",
     "pb3_film35mm_strip": "pb3_film35mm_strip",
     "pb3_newspaper_vintage": "pb3_newspaper_vintage",
     "pb3_receipt_trend": "pb3_receipt_trend",
     "pb3_scrapbook_kraft": "pb3_scrapbook_kraft",
+    "pb3_gingham_picnic": "pb3_gingham_picnic",
+    "pb3_cyber_pixel": "pb3_cyber_pixel",
+    "pb3_postage_stamps": "pb3_postage_stamps",
     "pb4_grid_denim_y2k": "pb4_grid_denim_y2k",
     "pb4_grid_pastel": "pb4_grid_pastel",
     "pb4_strip_coquette": "pb4_strip_coquette",
     "pb4_strip_noir_minimal": "pb4_strip_noir_minimal",
     "pb4_y2k_chrome_holo": "pb4_y2k_chrome_holo",
+    "pb4_haru_sky_blue": "pb4_haru_sky_blue",
+    "pb4_purikura_star": "pb4_purikura_star",
+    "pb4_black_gold_vip": "pb4_black_gold_vip",
+    "pb4_strawberry_milk": "pb4_strawberry_milk",
+    "pb4_coffee_latte": "pb4_coffee_latte",
     "tet1_khai_xuan_stamp": "tet1_khai_xuan_stamp",
     "tet1_li_xi_gold": "tet1_li_xi_gold",
     "tet2_xuan_sum_vay": "tet2_xuan_sum_vay",
@@ -122,9 +136,7 @@
     "trend4_checker_matcha": "trend4_checker_matcha"
   };
 
-  // 2. Prompt AI tương ứng từng ID chuẩn
   const AI_PROMPTS = {
-    // --- Stickers ---
     "disco_lights": "Show the persons in the photo with the exact same pose and background, with multicolored disco lighting effects cast across the scene in a modern iPhone camera look.",
     "locket": "Show the person in the photo with the exact same pose and background, with a dreamy purple twilight glow and soft magical sparkle particles in a modern iPhone camera look.",
     "influencer": "Show the persons in the photo with the exact same pose and background, with sculpted brows, dramatic lashes, and glossy lips while preserving identity and natural skin texture.",
@@ -161,8 +173,6 @@
     "love_bug": "Show the person in the photo with the exact same pose and background, wearing a playful heart-antenna headband.",
     "sweet_hearts": "Show the person in the photo with the exact same pose and background, with soft pastel candy heart lighting and cute Valentine accents.",
     "frosty": "Show the person in the photo with the exact same pose and background, with delicate snowflakes and crisp frosty winter lighting.",
-
-    // --- Frames ---
     "pb1_bank_notif": "Keep the exact same pose and subject, framed as a clean modern bank notification card aesthetic.",
     "pb1_breaking_news": "Keep the exact same pose and subject, framed as a bold TV breaking news broadcast overlay.",
     "pb1_cctv_night": "Keep the exact same pose and subject, framed as a gritty night-vision CCTV security camera feed.",
@@ -170,17 +180,33 @@
     "pb1_music_player": "Keep the exact same pose and subject, framed inside a sleek modern music player interface.",
     "pb1_polaroid_cream": "Keep the exact same pose and subject, framed in a warm cream instant Polaroid photo border.",
     "pb1_wanted_poster": "Keep the exact same pose and subject, framed as a vintage Western wanted poster.",
+    "pb1_pixel_gameboy": "Keep the exact same pose and subject, framed inside a retro handheld pixel GameBoy screen.",
+    "pb1_instax_sky": "Keep the exact same pose and subject, framed in a pastel sky-blue instant Instax photo border with soft clouds.",
+    "pb1_magazine_vogue": "Keep the exact same pose and subject, framed as a minimalist high-fashion magazine cover.",
+    "pb1_id_card_cute": "Keep the exact same pose and subject, framed inside a cute Korean pastel student ID card.",
     "pb2_love_postcard": "Keep the exact same pose and subject, framed as a romantic pastel love postcard.",
     "pb2_soulmate_editorial": "Keep the exact same pose and subject, framed in a minimalist high-fashion editorial magazine layout.",
+    "pb2_haru_minimal": "Keep the exact same pose and subject, framed in a clean minimalist oatmeal Haru Film 2-cut layout.",
+    "pb2_ribbon_lace": "Keep the exact same pose and subject, framed in a soft coquette pink lace and satin ribbon 2-cut layout.",
+    "pb2_train_ticket": "Keep the exact same pose and subject, framed as a vintage Seoul to Tokyo express train ticket.",
+    "pb2_split_day_night": "Keep the exact same pose and subject, framed in a golden day and starry night split 2-cut layout.",
     "pb3_film35mm_strip": "Keep the exact same pose and subject, framed inside a classic 35mm film strip border.",
     "pb3_newspaper_vintage": "Keep the exact same pose and subject, framed as a vintage printed newspaper front page.",
     "pb3_receipt_trend": "Keep the exact same pose and subject, framed as a trendy printed store receipt collage.",
     "pb3_scrapbook_kraft": "Keep the exact same pose and subject, framed on textured kraft paper scrapbook background.",
+    "pb3_gingham_picnic": "Keep the exact same pose and subject, framed in a matcha gingham picnic 3-cut photobooth strip.",
+    "pb3_cyber_pixel": "Keep the exact same pose and subject, framed in a Y2K cyber chrome camcorder 3-cut strip.",
+    "pb3_postage_stamps": "Keep the exact same pose and subject, framed as three perforated vintage airmail postage stamps.",
     "pb4_grid_denim_y2k": "Keep the exact same pose and subject, framed in a Y2K denim grid photobooth layout.",
     "pb4_grid_pastel": "Keep the exact same pose and subject, framed in a soft pastel multi-grid photobooth layout.",
     "pb4_strip_coquette": "Keep the exact same pose and subject, framed in a cute coquette bow photobooth strip.",
     "pb4_strip_noir_minimal": "Keep the exact same pose and subject, framed in a minimalist black-and-white noir photobooth strip.",
     "pb4_y2k_chrome_holo": "Keep the exact same pose and subject, framed with iridescent Y2K chrome holographic accents.",
+    "pb4_haru_sky_blue": "Keep the exact same pose and subject, framed in a pastel sky-blue Haru Film 4-cut vertical strip.",
+    "pb4_purikura_star": "Keep the exact same pose and subject, framed in a cute Y2K Japanese Purikura 2x2 grid with sparkles.",
+    "pb4_black_gold_vip": "Keep the exact same pose and subject, framed in a luxury matte black and gold 2x2 photobooth grid.",
+    "pb4_strawberry_milk": "Keep the exact same pose and subject, framed in a strawberry milk gingham coquette 4-cut strip.",
+    "pb4_coffee_latte": "Keep the exact same pose and subject, framed in a warm espresso and cream cafe latte 2x2 grid.",
     "tet1_khai_xuan_stamp": "Keep the exact same pose and subject, framed with a festive red Vietnamese New Year khai xuan stamp.",
     "tet1_li_xi_gold": "Keep the exact same pose and subject, framed in a red and gold lucky envelope Tet theme.",
     "tet2_xuan_sum_vay": "Keep the exact same pose and subject, framed with a warm Tet family reunion border.",
@@ -197,9 +223,8 @@
     "trend4_checker_matcha": "Keep the exact same pose and subject, framed with a trendy green matcha checkerboard border."
   };
 
-  // 3. Đường dẫn trực tiếp tới 68 ảnh PNG trên Cloudflare Worker
+  // Bảng đường dẫn trực tiếp tới 84 ID khớp 100% với locketfix.js trên Cloudflare Worker
   const ASSET_URL_MAP = {
-    // --- Stickers ---
     "stk_dio_bearded": `${WORKER_HOST}/stickers/stk_dio_bearded.png`,
     "stk_dio_bearded_holiday": `${WORKER_HOST}/stickers/stk_dio_bearded.png`,
     "stk_dio_bleached_hair": `${WORKER_HOST}/stickers/stk_dio_bleached_hair.png`,
@@ -237,8 +262,6 @@
     "stk_dio_tatted": `${WORKER_HOST}/stickers/stk_dio_tatted.png`,
     "stk_dio_toothless": `${WORKER_HOST}/stickers/stk_dio_toothless.png`,
     "stk_dio_wedding": `${WORKER_HOST}/stickers/stk_dio_wedding.png`,
-
-    // --- Frames ---
     "pb1_bank_notif": `${WORKER_HOST}/frames/pb1_bank_notif.png`,
     "pb1_breaking_news": `${WORKER_HOST}/frames/pb1_breaking_news.png`,
     "pb1_cctv_night": `${WORKER_HOST}/frames/pb1_cctv_night.png`,
@@ -246,17 +269,33 @@
     "pb1_music_player": `${WORKER_HOST}/frames/pb1_music_player.png`,
     "pb1_polaroid_cream": `${WORKER_HOST}/frames/pb1_polaroid_cream.png`,
     "pb1_wanted_poster": `${WORKER_HOST}/frames/pb1_wanted_poster.png`,
+    "pb1_pixel_gameboy": `${WORKER_HOST}/frames/pb1_pixel_gameboy.png`,
+    "pb1_instax_sky": `${WORKER_HOST}/frames/pb1_instax_sky.png`,
+    "pb1_magazine_vogue": `${WORKER_HOST}/frames/pb1_magazine_vogue.png`,
+    "pb1_id_card_cute": `${WORKER_HOST}/frames/pb1_id_card_cute.png`,
     "pb2_love_postcard": `${WORKER_HOST}/frames/pb2_love_postcard.png`,
     "pb2_soulmate_editorial": `${WORKER_HOST}/frames/pb2_soulmate_editorial.png`,
+    "pb2_haru_minimal": `${WORKER_HOST}/frames/pb2_haru_minimal.png`,
+    "pb2_ribbon_lace": `${WORKER_HOST}/frames/pb2_ribbon_lace.png`,
+    "pb2_train_ticket": `${WORKER_HOST}/frames/pb2_train_ticket.png`,
+    "pb2_split_day_night": `${WORKER_HOST}/frames/pb2_split_day_night.png`,
     "pb3_film35mm_strip": `${WORKER_HOST}/frames/pb3_film35mm_strip.png`,
     "pb3_newspaper_vintage": `${WORKER_HOST}/frames/pb3_newspaper_vintage.png`,
     "pb3_receipt_trend": `${WORKER_HOST}/frames/pb3_receipt_trend.png`,
     "pb3_scrapbook_kraft": `${WORKER_HOST}/frames/pb3_scrapbook_kraft.png`,
+    "pb3_gingham_picnic": `${WORKER_HOST}/frames/pb3_gingham_picnic.png`,
+    "pb3_cyber_pixel": `${WORKER_HOST}/frames/pb3_cyber_pixel.png`,
+    "pb3_postage_stamps": `${WORKER_HOST}/frames/pb3_postage_stamps.png`,
     "pb4_grid_denim_y2k": `${WORKER_HOST}/frames/pb4_grid_denim_y2k.png`,
     "pb4_grid_pastel": `${WORKER_HOST}/frames/pb4_grid_pastel.png`,
     "pb4_strip_coquette": `${WORKER_HOST}/frames/pb4_strip_coquette.png`,
     "pb4_strip_noir_minimal": `${WORKER_HOST}/frames/pb4_strip_noir_minimal.png`,
     "pb4_y2k_chrome_holo": `${WORKER_HOST}/frames/pb4_y2k_chrome_holo.png`,
+    "pb4_haru_sky_blue": `${WORKER_HOST}/frames/pb4_haru_sky_blue.png`,
+    "pb4_purikura_star": `${WORKER_HOST}/frames/pb4_purikura_star.png`,
+    "pb4_black_gold_vip": `${WORKER_HOST}/frames/pb4_black_gold_vip.png`,
+    "pb4_strawberry_milk": `${WORKER_HOST}/frames/pb4_strawberry_milk.png`,
+    "pb4_coffee_latte": `${WORKER_HOST}/frames/pb4_coffee_latte.png`,
     "tet1_khai_xuan_stamp": `${WORKER_HOST}/frames/tet1_khai_xuan_stamp.png`,
     "tet1_li_xi_gold": `${WORKER_HOST}/frames/tet1_li_xi_gold.png`,
     "tet2_xuan_sum_vay": `${WORKER_HOST}/frames/tet2_xuan_sum_vay.png`,
@@ -273,201 +312,102 @@
     "trend4_checker_matcha": `${WORKER_HOST}/frames/trend4_checker_matcha.png`
   };
 
-  // --- Helpers: Lưu trữ (Shadowrocket / Surge / Quantumult X) ---
-  function storeRead(key) {
-    try {
-      if (typeof $persistentStore !== "undefined") return $persistentStore.read(key) || "";
-      if (typeof $prefs !== "undefined") return $prefs.valueForKey(key) || "";
-    } catch (e) {}
-    return "";
-  }
-
-  function storeWrite(key, val) {
-    try {
-      if (typeof $persistentStore !== "undefined") $persistentStore.write(String(val), key);
-      else if (typeof $prefs !== "undefined") $prefs.setValueForKey(String(val), key);
-    } catch (e) {}
-  }
-
-  // --- Helpers: Tra cứu ID & Asset ---
-  function normalizeFilterId(fid) {
-    if (!fid) return "";
-    return STICKER_ID_MAP[fid] || fid;
-  }
-
-  function getAssetUrl(fid) {
-    if (!fid) return "";
-    if (ASSET_URL_MAP[fid]) return ASSET_URL_MAP[fid];
-
-    const normalized = normalizeFilterId(fid);
-    if (ASSET_URL_MAP[normalized]) return ASSET_URL_MAP[normalized];
-
-    const keys = Object.keys(STICKER_ID_MAP);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (STICKER_ID_MAP[k] === normalized && ASSET_URL_MAP[k]) {
-        return ASSET_URL_MAP[k];
-      }
-    }
-    return "";
-  }
-
-  // --- Helpers: Phân loại số ô ảnh của frame ---
-  const LEGACY_4SHOT_RE = /photobooth_4cut|photobooth_cute|pb_holo_4cut|pb_scrapbook_ripped_4cut|pb_ripped_paper_4cut|pb_denim_ripped_2x2|frame_classic_pb|frame_berry_days|frame_happy_snap|frame_sky_diary|pb_strawberry|pb_vintage|pb_galaxy|photoboot|4cut/i;
-  const LEGACY_OVERLAY_RE = /^frame_|cmt_locket|custom_frame|sticker_b_nh_lu_n/i;
-
-  function getFrameShotCount(fid) {
-    if (!fid) return 0;
-    const lower = String(fid).toLowerCase();
-
-    const match = lower.match(/^(?:pb|tet|trend)([1-4])_/);
-    if (match) return Number(match[1]);
-
-    if (lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
-    if (LEGACY_4SHOT_RE.test(lower)) return 4;
-    if (LEGACY_OVERLAY_RE.test(lower)) return 1;
-
-    return 0;
-  }
-
   function isPhotoboothFilter(fid) {
-    return getFrameShotCount(fid) === 4;
+    if (!fid) return false;
+    const lower = String(fid).toLowerCase();
+    return /^(pb[234]_|tet[234]_|trend[234]_)|photobooth_4cut|photobooth_cute|4cut/i.test(lower);
   }
 
   function isOverlayFrameFilter(fid) {
-    return getFrameShotCount(fid) === 1;
+    if (!fid) return false;
+    if (isPhotoboothFilter(fid)) return false;
+    const lower = String(fid).toLowerCase();
+    return /^(pb1_|tet1_|trend1_|khung_|frame_|custom_frame)/i.test(lower);
   }
 
-  // --- Helpers: Tạo & ghi đè response HTTP 200 ---
-  function setUrlFields(obj, newUrl, onlyIfPresent) {
-    if (!obj || typeof obj !== "object") return;
-    for (let i = 0; i < URL_FIELDS.length; i++) {
-      const field = URL_FIELDS[i];
-      if (!onlyIfPresent || obj[field] !== undefined) {
-        obj[field] = newUrl;
-      }
+  function stripHeaders(headersObj, keys) {
+    const out = Object.assign({}, headersObj || {});
+    const lowerSet = new Set(keys.map((k) => k.toLowerCase()));
+    for (const k of Object.keys(out)) {
+      if (lowerSet.has(k.toLowerCase())) delete out[k];
     }
+    return out;
   }
 
-  function buildMock200Response(outputUrl) {
-    const data = {};
-    setUrlFields(data, outputUrl, false);
-
-    const result = Object.assign({}, data, { status: 200, data: data });
-    return {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Access-Control-Allow-Origin": "*"
-      },
-      body: JSON.stringify({ result: result })
-    };
-  }
-
-  function setAllUrls(resObj, newUrl) {
-    if (!resObj || typeof resObj !== "object") return;
-
-    setUrlFields(resObj, newUrl, true);
-    setUrlFields(resObj.data, newUrl, true);
-
-    if (!resObj.result || typeof resObj.result !== "object") {
-      resObj.result = {};
-    }
-    setUrlFields(resObj.result, newUrl, false);
-    resObj.result.status = 200;
-
-    if (resObj.result.data && typeof resObj.result.data === "object") {
-      setUrlFields(resObj.result.data, newUrl, false);
-    }
+  function extractHost(urlStr) {
+    const m = String(urlStr || "").match(/^https?:\/\/([^/]+)/i);
+    return m ? m[1] : "";
   }
 
   // =========================================================================
-  // 1. CHIỀU REQUEST: GỬI THẲNG POST SANG WORKER BẰNG $httpClient (CHẶN LÊN LOCKET)
+  // 1. CHIỀU REQUEST: Chuẩn hóa Filter ID, Prompt & dọn cache header
   // =========================================================================
   if (typeof $response === "undefined") {
     try {
       if (typeof $request === "undefined" || !$request) return $done({});
 
-      const headers = Object.assign({}, $request.headers || {});
-      delete headers["host"];
-      delete headers["Host"];
-      delete headers["content-length"];
-      delete headers["Content-Length"];
-      delete headers["accept-encoding"];
-      delete headers["Accept-Encoding"];
+      const headers = stripHeaders($request.headers, [
+        "if-none-match",
+        "if-modified-since",
+        "x-revenuecat-etag",
+        "content-length"
+      ]);
 
-      if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
-        $httpClient.post(
-          {
-            url: TARGET_URL,
-            headers: headers,
-            body: $request.body || "",
-            timeout: 55
-          },
-          function (err, resp, data) {
-            if (err) {
-              console.log("[Locket_PB] Worker error: " + err);
-              return $done({
-                response: {
-                  status: 502,
-                  headers: { "Content-Type": "application/json; charset=utf-8" },
-                  body: JSON.stringify({ error: String(err) })
-                }
-              });
-            }
+      const result = { headers };
 
-            return $done({
-              response: {
-                status: (resp && resp.status) || 200,
-                headers: {
-                  "Content-Type": "application/json; charset=utf-8",
-                  "Access-Control-Allow-Origin": "*"
-                },
-                body: data || "{}"
-              }
-            });
-          }
-        );
-        return;
+      if (CUSTOM_FILTER_ENDPOINT && /^https?:\/\//i.test(CUSTOM_FILTER_ENDPOINT)) {
+        result.url = CUSTOM_FILTER_ENDPOINT;
+        const customHost = extractHost(CUSTOM_FILTER_ENDPOINT);
+        if (customHost) headers["Host"] = customHost;
       }
 
-      headers["Host"] = FILTER_WORKER_HOST;
-      return $done({
-        url: TARGET_URL,
-        headers: headers
-      });
+      if (typeof $request.body === "string" && $request.body) {
+        try {
+          const parsed = JSON.parse($request.body);
+          const container = parsed && parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
+          const rawId =
+            container.filterId ||
+            container.filter_id ||
+            container.uid ||
+            container.id ||
+            "";
+
+          if (rawId) {
+            const mappedId = STICKER_ID_MAP[rawId] || rawId;
+            if (mappedId !== rawId) {
+              if ("filterId" in container) container.filterId = mappedId;
+              if ("filter_id" in container) container.filter_id = mappedId;
+            }
+            if (!container.prompt && AI_PROMPTS[mappedId]) {
+              container.prompt = AI_PROMPTS[mappedId];
+            }
+            if (!container.overlayImageUrl && ASSET_URL_MAP[rawId] && (isPhotoboothFilter(rawId) || isOverlayFrameFilter(rawId))) {
+              container.overlayImageUrl = ASSET_URL_MAP[rawId];
+            }
+            result.body = JSON.stringify(parsed);
+          }
+        } catch (e) {}
+      }
+
+      return $done(result);
     } catch (e) {
-      console.log("[Locket_PB] Exception: " + e);
       return $done({});
     }
   }
+
   // =========================================================================
-  // 2. CHIỀU RESPONSE: XÓA TRƯỜNG LỖI & CHUẨN HÓA PHẢN HỒI HTTP 200
+  // 2. CHIỀU RESPONSE: Dọn header nén/cache & giữ nguyên kết quả thực tế
   // =========================================================================
   try {
-    if ($response && $response.body) {
-      let resObj = {};
-      try {
-        resObj = JSON.parse($response.body);
-      } catch (e) {
-        resObj = {};
-      }
-
-      delete resObj.error;
-      delete resObj.errors;
-      if (resObj.result && typeof resObj.result === "object") {
-        delete resObj.result.error;
-        delete resObj.result.errors;
-      }
-
-      return $done({
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*"
-        },
-        body: JSON.stringify(resObj)
-      });
+    if ($response && typeof $response.body === "string" && $response.body) {
+      const respHeaders = stripHeaders($response.headers, [
+        "content-encoding",
+        "content-length",
+        "transfer-encoding",
+        "etag"
+      ]);
+      const status = $response.status || $response.statusCode || 200;
+      return $done({ status, headers: respHeaders, body: $response.body });
     }
   } catch (e) {}
 
