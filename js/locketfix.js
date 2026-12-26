@@ -133,7 +133,7 @@ Object.assign(obj.entries, {
         profile_banner: true
     }),
     feature_discovery_popup_config: JSON.stringify({
-        tag: "LOCKET GOLD NMS",
+        tag: "LOCKET GOLD MOUNT",
         tag_gradient: true,
         tag_style: "gold_gradient",
         title: "Đã Kich Hoạt 💛",
@@ -5720,7 +5720,7 @@ Object.assign(obj.entries, {
                 ]
         },
         {
-                "section": "🎨 Decorative by Locket",
+                "section": "🎨 Decorative by MOUNT",
                 "items": [
                         {
                                 "overlay_id": "caption:toi_nho_em",
@@ -5845,7 +5845,7 @@ Object.assign(obj.entries, {
                 ]
         },
         {
-                "section": "🎨 Decorative by MinhHiep08",
+                "section": "🎨 Decorative by dinhtunz",
                 "items": [
                         {
                                 "overlay_id": "caption:bunniesept nah",
