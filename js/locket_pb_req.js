@@ -10,7 +10,7 @@
 (function () {
   const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
   // Điền URL server render riêng nếu có endpoint /generateFilteredImage hoạt động (để trống để đi thẳng bình thường)
-  const CUSTOM_FILTER_ENDPOINT = "https://locket-vip.dinhtuanvpbq.workers.dev/generateFilteredImage";
+  const CUSTOM_FILTER_ENDPOINT = "";
 
   // Map 36 sticker + 32 frame thực tế khớp với locketfix.js
   const STICKER_ID_MAP = {
