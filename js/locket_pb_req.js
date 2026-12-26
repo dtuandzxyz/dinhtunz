@@ -1,14 +1,14 @@
 // ========= Locket Photobooth 4-Shot Engine & AI Filter Modifier ========= //
 // Tác giả: MOUNT (dinhtunz)
-// Đã dọn format, bổ sung nhận diện frame 1/2/3/4 ảnh, tra URL hai chiều
-// và đóng IIFE đầy đủ.
-// LƯU Ý: Đoạn xử lý $request / $response / $done bị thiếu trong bản bạn gửi.
+// Đã ghép hoàn chỉnh: phần map + helpers + chuyển hướng Worker + xử lý response
 // ========================================================================= //
 
 (function () {
   "use strict";
 
   const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
+  const FILTER_WORKER_HOST = "locket-vip.dinhtuanvpbq.workers.dev";
+  const TARGET_URL = `https://${FILTER_WORKER_HOST}/generateFilteredImage`;
   const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
 
   // 1. Map ID sticker (gốc + tên ngắn) & 32 frame sang ID chuẩn
@@ -302,7 +302,6 @@
     const normalized = normalizeFilterId(fid);
     if (ASSET_URL_MAP[normalized]) return ASSET_URL_MAP[normalized];
 
-    // Tra ngược từ ID đã chuẩn hóa (vd: "cash_money" -> "stk_dio_cash")
     const keys = Object.keys(STICKER_ID_MAP);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
@@ -321,11 +320,9 @@
     if (!fid) return 0;
     const lower = String(fid).toLowerCase();
 
-    // Nhận diện bộ khung mới: pb1..4_*, tet1..4_*, trend1..4_*
     const match = lower.match(/^(?:pb|tet|trend)([1-4])_/);
     if (match) return Number(match[1]);
 
-    // Tương thích tên khung cũ
     if (lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
     if (LEGACY_4SHOT_RE.test(lower)) return 4;
     if (LEGACY_OVERLAY_RE.test(lower)) return 1;
@@ -357,7 +354,6 @@
     setUrlFields(data, outputUrl, false);
 
     const result = Object.assign({}, data, { status: 200, data: data });
-
     return {
       status: 200,
       headers: {
@@ -371,11 +367,9 @@
   function setAllUrls(resObj, newUrl) {
     if (!resObj || typeof resObj !== "object") return;
 
-    // Ghi đè ở root và resObj.data nếu các field đã tồn tại
     setUrlFields(resObj, newUrl, true);
     setUrlFields(resObj.data, newUrl, true);
 
-    // Đảm bảo resObj.result luôn đầy đủ URL + status 200
     if (!resObj.result || typeof resObj.result !== "object") {
       resObj.result = {};
     }
@@ -387,66 +381,56 @@
     }
   }
 
-  // TODO: Dán phần xử lý chính ($request / $response / $done) ở đây.
-  // Lưu ý dùng getFrameShotCount(fid) nếu muốn hỗ trợ đủ khung 2 ảnh (pb2/tet2/trend2)
-  // và 3 ảnh (pb3/tet3/trend3), không chỉ khung 4 ảnh.
-  if (typeof $done === "function") {
-    $done({});
-  }
-})();
-
-    // =========================================================================
-    // 1. CHIỀU REQUEST: ĐIỀU HƯỚNG BẢO MẬT QUA WORKER (GIẤU 100% GỐC RENDER & CHẶN LÊN LOCKET)
-    // =========================================================================
-    if (typeof $response === "undefined") {
-        try {
-            if (!$request) return $done({});
-
-            // Chuyển hướng đích đến trực tiếp sang Worker bảo mật (giấu kín tuyệt đối 100% domain Render)
-            // Tuyệt đối không để kết nối gốc rò rỉ lên máy chủ Locket chính chủ tránh lỗi "Không thể áp dụng bộ lọc"
-            const targetUrl = "https://locket-vip.dinhtuanvpbq.workers.dev/generateFilteredImage";
-            let headers = Object.assign({}, ($request && $request.headers) || {});
-            headers["Host"] = "locket-vip.dinhtuanvpbq.workers.dev";
-            headers["host"] = "locket-vip.dinhtuanvpbq.workers.dev";
-
-            return $done({
-                url: targetUrl,
-                headers: headers
-            });
-        } catch (e) {
-            return $done({});
-        }
-    }
-
-    // =========================================================================
-    // 2. CHIỀU RESPONSE: DỰ PHÒNG XÓA LỖI NẾU REQUEST ĐI QUA UPSTREAM
-    // =========================================================================
+  // =========================================================================
+  // 1. CHIỀU REQUEST: CHUYỂN HƯỚNG QUA CLOUDFLARE WORKER (GIẤU DOMAIN RENDER)
+  // =========================================================================
+  if (typeof $response === "undefined") {
     try {
-        if (typeof $response !== "undefined" && $response.body) {
-            let resObj = {};
-            try {
-                resObj = JSON.parse($response.body);
-            } catch (e) {
-                resObj = {};
-            }
+      if (typeof $request === "undefined" || !$request) return $done({});
 
-            delete resObj.error;
-            delete resObj.errors;
-            if (resObj.result) {
-                delete resObj.result.error;
-                delete resObj.result.errors;
-            }
+      const headers = Object.assign({}, $request.headers || {});
+      delete headers["host"];
+      delete headers["Host"];
+      headers["Host"] = FILTER_WORKER_HOST;
 
-            return $done({
-                status: 200,
-                headers: {
-                    "Content-Type": "application/json; charset=utf-8",
-                    "Access-Control-Allow-Origin": "*"
-                },
-                body: JSON.stringify(resObj)
-            });
-        }
-    } catch (e) {}
+      return $done({
+        url: TARGET_URL,
+        headers: headers
+      });
+    } catch (e) {
+      return $done({});
+    }
+  }
 
-    return $done({});
+  // =========================================================================
+  // 2. CHIỀU RESPONSE: XÓA TRƯỜNG LỖI & CHUẨN HÓA PHẢN HỒI HTTP 200
+  // =========================================================================
+  try {
+    if ($response && $response.body) {
+      let resObj = {};
+      try {
+        resObj = JSON.parse($response.body);
+      } catch (e) {
+        resObj = {};
+      }
+
+      delete resObj.error;
+      delete resObj.errors;
+      if (resObj.result && typeof resObj.result === "object") {
+        delete resObj.result.error;
+        delete resObj.result.errors;
+      }
+
+      return $done({
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*"
+        },
+        body: JSON.stringify(resObj)
+      });
+    }
+  } catch (e) {}
+
+  return $done({});
 })();
