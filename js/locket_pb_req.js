@@ -13,7 +13,7 @@
   const TARGET_URL = `https://${FILTER_WORKER_HOST}/generateFilteredImage`;
   const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
 
-  // 1. Map ID sticker (gốc + tên ngắn) & 48 frame sang ID chuẩn
+  // 1. Map ID sticker (gốc + tên ngắn) & 58 frame sang ID chuẩn
   const STICKER_ID_MAP = {
     // --- Stickers ---
     "stk_dio_disco": "disco_lights",
@@ -137,7 +137,17 @@
     "trend1_retro_os_popup": "trend1_retro_os_popup",
     "trend2_yearbook_card": "trend2_yearbook_card",
     "trend3_calendar_2027": "trend3_calendar_2027",
-    "trend4_checker_matcha": "trend4_checker_matcha"
+    "trend4_checker_matcha": "trend4_checker_matcha",
+    "cap_ig_lightning": "cap_ig_lightning",
+    "cap_ig_sunset_pink": "cap_ig_sunset_pink",
+    "cap_spotify_dark": "cap_spotify_dark",
+    "cap_spotify_mosaic": "cap_spotify_mosaic",
+    "cap_apple_glass": "cap_apple_glass",
+    "cap_vinyl_record": "cap_vinyl_record",
+    "cap_doodle_cute": "cap_doodle_cute",
+    "cap_tiktok_live": "cap_tiktok_live",
+    "cap_messenger_bubble": "cap_messenger_bubble",
+    "cap_youtube_mini": "cap_youtube_mini"
   };
 
   // 2. Prompt AI tương ứng từng ID chuẩn
@@ -228,10 +238,20 @@
     "trend1_retro_os_popup": "Keep the exact same pose and subject, framed inside a retro desktop OS popup window.",
     "trend2_yearbook_card": "Keep the exact same pose and subject, framed as a classic high school yearbook photo card.",
     "trend3_calendar_2027": "Keep the exact same pose and subject, framed as a sleek 2027 desk calendar card.",
-    "trend4_checker_matcha": "Keep the exact same pose and subject, framed with a trendy green matcha checkerboard border."
+    "trend4_checker_matcha": "Keep the exact same pose and subject, framed with a trendy green matcha checkerboard border.",
+    "cap_ig_lightning": "Keep the exact same pose and subject, framed inside a glowing electric blue lightning Instagram post card.",
+    "cap_ig_sunset_pink": "Keep the exact same pose and subject, framed inside a dreamy pink sunset Instagram post card with soft clouds.",
+    "cap_spotify_dark": "Keep the exact same pose and subject, framed inside a sleek dark floating Spotify-style music player card.",
+    "cap_spotify_mosaic": "Keep the exact same pose and subject, framed inside a frosted glass Spotify player over a curved album cover mosaic.",
+    "cap_apple_glass": "Keep the exact same pose and subject, framed inside a pastel translucent Liquid Glass music player card.",
+    "cap_vinyl_record": "Keep the exact same pose and subject, framed as a vintage cream vinyl record LP sleeve with peeking disc and tonearm.",
+    "cap_doodle_cute": "Keep the exact same pose and subject, framed with playful colorful neon hand-drawn doodles and bubbly Vietnamese title.",
+    "cap_tiktok_live": "Keep the exact same pose and subject, framed inside a neon cyan and pink TikTok LIVE broadcast interface.",
+    "cap_messenger_bubble": "Keep the exact same pose and subject, framed inside a cute pastel chat message bubble with reactions.",
+    "cap_youtube_mini": "Keep the exact same pose and subject, framed inside a sleek dark YouTube-style mini video player card."
   };
 
-  // 3. Đường dẫn trực tiếp tới 84 ảnh PNG trên Cloudflare Worker
+  // 3. Đường dẫn trực tiếp tới 94 ảnh PNG trên Cloudflare Worker
   const ASSET_URL_MAP = {
     // --- Stickers ---
     "stk_dio_bearded": `${WORKER_HOST}/stickers/stk_dio_bearded.png`,
@@ -320,7 +340,17 @@
     "trend1_retro_os_popup": `${WORKER_HOST}/frames/trend1_retro_os_popup.png`,
     "trend2_yearbook_card": `${WORKER_HOST}/frames/trend2_yearbook_card.png`,
     "trend3_calendar_2027": `${WORKER_HOST}/frames/trend3_calendar_2027.png`,
-    "trend4_checker_matcha": `${WORKER_HOST}/frames/trend4_checker_matcha.png`
+    "trend4_checker_matcha": `${WORKER_HOST}/frames/trend4_checker_matcha.png`,
+    "cap_ig_lightning": `${WORKER_HOST}/frames/cap_ig_lightning.png`,
+    "cap_ig_sunset_pink": `${WORKER_HOST}/frames/cap_ig_sunset_pink.png`,
+    "cap_spotify_dark": `${WORKER_HOST}/frames/cap_spotify_dark.png`,
+    "cap_spotify_mosaic": `${WORKER_HOST}/frames/cap_spotify_mosaic.png`,
+    "cap_apple_glass": `${WORKER_HOST}/frames/cap_apple_glass.png`,
+    "cap_vinyl_record": `${WORKER_HOST}/frames/cap_vinyl_record.png`,
+    "cap_doodle_cute": `${WORKER_HOST}/frames/cap_doodle_cute.png`,
+    "cap_tiktok_live": `${WORKER_HOST}/frames/cap_tiktok_live.png`,
+    "cap_messenger_bubble": `${WORKER_HOST}/frames/cap_messenger_bubble.png`,
+    "cap_youtube_mini": `${WORKER_HOST}/frames/cap_youtube_mini.png`
   };
 
   // --- Helpers: Lưu trữ (Shadowrocket / Surge / Quantumult X) ---
@@ -373,7 +403,7 @@
     const match = lower.match(/^(?:pb|tet|trend)([1-4])_/);
     if (match) return Number(match[1]);
 
-    if (lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
+    if (lower.startsWith("cap_") || lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
     if (LEGACY_4SHOT_RE.test(lower)) return 4;
     if (LEGACY_OVERLAY_RE.test(lower)) return 1;
 
