@@ -1,23 +1,22 @@
 /***********************************************
-> deleteHeader by MOUNT (dinhtunz)
+> deleteHeader_RC by MOUNT (dinhtunz)
 ***********************************************/
 
-const version = 'V2.0.0';
+const strip = new Set([
+  "x-revenuecat-etag",
+  "if-none-match",
+  "if-modified-since"
+]);
 
-const headersToStrip = [
-  'x-revenuecat-etag',
-  'if-none-match',
-  'if-modified-since',
-  'x-goog-if-none-match'
-];
+const headers = Object.assign(
+  {},
+  typeof $request !== "undefined" && $request && $request.headers ? $request.headers : {}
+);
 
-let modifiedHeaders = (typeof $request !== "undefined" && $request && $request.headers) ? Object.assign({}, $request.headers) : {};
-
-for (let key of Object.keys(modifiedHeaders)) {
-  if (headersToStrip.includes(key.toLowerCase())) {
-    modifiedHeaders[key] = "";
-    delete modifiedHeaders[key];
+for (const key of Object.keys(headers)) {
+  if (strip.has(key.toLowerCase())) {
+    delete headers[key];
   }
 }
 
-$done({ headers: modifiedHeaders });
+$done({ headers });

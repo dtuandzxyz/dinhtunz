@@ -3,390 +3,377 @@
 > Tác giả: MOUNT (dinhtunz)
 > Hỗ trợ: Shadowrocket, Loon, Surge, Quantumult X
 > Tính năng:
-  - Chiều Request: Giả lập US, xóa sạch cache 304, tùy biến Prompt AI.
+  - Chiều Request: Xóa sạch cache 304, phản hồi changeProfileInfo cục bộ.
   - Chiều Response:
-    1. Tự động nhận diện tài khoản chủ máy (Self): Cấp Gold, vương miện & viền vàng, tự động đăng ký P2P lên Worker.
-    2. Nhận diện bạn bè trong mạng lưới VIP cộng đồng (kích hoạt qua Web hoặc Module): Cấp viền vàng & tim vàng (💛) chuẩn Locket.
+    1. Tự động nhận diện tài khoản chủ máy (Self): Cấp Gold, vương miện & viền vàng.
+    2. Nhận diện bạn bè trong mạng lưới VIP (tùy chọn bật WORKER_HOST riêng nếu có API).
     3. Hỗ trợ argument "all_friends=true" nếu muốn hiện Gold cho toàn bộ bạn bè.
-    4. Gỡ bỏ hoàn toàn mã lỗi (402, 403), gỡ che mờ ảnh (unblur) và cờ khóa đòi Gold trên filter/moment.
+    4. Gỡ cờ che mờ (unblur) và cờ khóa đòi Gold trên filter/moment.
 ***********************************************/
 
-const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
-const VIP_STORE_KEY = "LOCKET_VIP_COMMUNITY";
-const SELF_UID_KEY = "LOCKET_SELF_UID";
-const SELF_USERNAME_KEY = "LOCKET_SELF_USERNAME";
+(() => {
+  const WORKER_HOST = "https://locket.dinhtuanvpbq.workers.dev";
+  const ENABLE_VIP_REMOTE_SYNC = false; // Bật true khi Worker đã có /api/vip-users & /api/register-vip (HTTP 200)
+  const VIP_STORE_KEY = "LOCKET_VIP_COMMUNITY";
+  const SELF_UID_KEY = "LOCKET_SELF_UID";
+  const SELF_USERNAME_KEY = "LOCKET_SELF_USERNAME";
 
-// Danh sách hạt giống VIP tích hợp sẵn (Bao gồm cả Username lẫn UID đã kích hoạt trong mạng lưới)
-const BASE_VIP_USERS = ["dinhtunz"];
+  const BASE_VIP_USERS = ["dinhtunz"];
 
-// Hàm gán toàn bộ cờ Gold & Huy hiệu tim vàng vào đối tượng
-function applyGoldBadge(target) {
+  const GOLD_PROPS = {
+    badge: "locket_gold",
+    badge_tier: "gold",
+    show_badge: true,
+    is_gold: true,
+    has_gold: true,
+    gold: true,
+    gold_subscription: true,
+    has_gold_subscription: true,
+    tier: "gold",
+    subscription_status: "active"
+  };
+
+  const FALSE_FLAGS = [
+    "is_locked", "locked", "requires_gold", "require_gold",
+    "gold_only", "is_gold_only", "paywall", "show_paywall",
+    "show_upsell", "upsell", "blurred", "is_blurred", "needs_gold"
+  ];
+
+  const TRUE_FLAGS = [
+    "can_view", "unlocked", "is_unlocked", "is_free", "free",
+    "can_use_filter", "allowed", "can_use_filters"
+  ];
+
+  const VIP_FIELDS = [
+    "uid", "user_id", "id", "friend_uid", "friend_id", "friendId",
+    "userId", "username", "friend_username", "display_name", "first_name", "name"
+  ];
+
+  const SKIP_KEYS = new Set([
+    "badge", "is_gold", "has_gold", "tier", "gold", "next_page_token",
+    "page_token", "cursor", "next_cursor", "has_more", "total_count",
+    "count", "limit", "offset", "created_at", "updated_at", "timestamp", "expires_at"
+  ]);
+
+  const hasStore = typeof $persistentStore !== "undefined";
+  const storeRead = (k) => (hasStore ? $persistentStore.read(k) : null);
+  const storeWrite = (k, v) => {
+    if (hasStore && v !== undefined && v !== null && v !== "") {
+      $persistentStore.write(String(v), k);
+    }
+  };
+
+  function applyGoldBadge(target) {
     if (!target || typeof target !== "object") return;
-    target.badge = "locket_gold";
-    target.badge_tier = "gold";
-    target.show_badge = true;
-    target.is_gold = true;
-    target.has_gold = true;
-    target.gold = true;
-    target.gold_subscription = true;
-    target.has_gold_subscription = true;
-    target.tier = "gold";
-    target.subscription_status = "active";
-    if (target.user && typeof target.user === "object" && target.user !== target) {
-        applyGoldBadge(target.user);
+    Object.assign(target, GOLD_PROPS);
+    for (const k of ["user", "friend", "profile"]) {
+      if (target[k] && typeof target[k] === "object" && target[k] !== target) {
+        applyGoldBadge(target[k]);
+      }
     }
-    if (target.friend && typeof target.friend === "object" && target.friend !== target) {
-        applyGoldBadge(target.friend);
-    }
-    if (target.profile && typeof target.profile === "object" && target.profile !== target) {
-        applyGoldBadge(target.profile);
-    }
-}
+  }
 
-// Hàm kiểm tra đa chiều xem node có thuộc danh sách VIP hay không
-function isNodeVip(target, vSet) {
+  function isNodeVip(target, vSet) {
     if (!target || typeof target !== "object") return false;
-
-    // Kiểm tra trực tiếp các trường UID / ID phổ biến nhất
-    const uid = String(target.uid || target.user_id || target.id || target.friend_uid || target.friend_id || target.friendId || target.userId || "").toLowerCase().trim();
-    if (uid && vSet.has(uid)) return true;
-
-    // Kiểm tra trực tiếp Username
-    const uname = String(target.username || target.friend_username || "").toLowerCase().trim();
-    if (uname && vSet.has(uname)) return true;
-
-    // Kiểm tra trong object con target.user
-    if (target.user && typeof target.user === "object") {
-        const uUid = String(target.user.uid || target.user.id || target.user.user_id || "").toLowerCase().trim();
-        if (uUid && vSet.has(uUid)) return true;
-        const uUname = String(target.user.username || target.user.friend_username || "").toLowerCase().trim();
-        if (uUname && vSet.has(uUname)) return true;
+    for (const obj of [target, target.user, target.friend]) {
+      if (!obj || typeof obj !== "object") continue;
+      for (const f of VIP_FIELDS) {
+        const v = obj[f];
+        if (v && vSet.has(String(v).toLowerCase().trim())) return true;
+      }
     }
-
-    // Kiểm tra trong object con target.friend
-    if (target.friend && typeof target.friend === "object") {
-        const fUid = String(target.friend.uid || target.friend.id || "").toLowerCase().trim();
-        if (fUid && vSet.has(fUid)) return true;
-        const fUname = String(target.friend.username || "").toLowerCase().trim();
-        if (fUname && vSet.has(fUname)) return true;
-    }
-
-    // Kiểm tra display_name hoặc name
-    const dName = String(target.display_name || target.first_name || target.name || (target.user && (target.user.display_name || target.user.first_name)) || "").toLowerCase().trim();
-    if (dName && vSet.has(dName)) return true;
-
     return false;
-}
+  }
 
-// =========================================================================
-// 1. CHIỀU REQUEST: Xóa cache 304 & Phản hồi changeProfileInfo thành công
-// =========================================================================
-if (typeof $response === "undefined") {
-    const reqUrl = (typeof $request !== "undefined" && $request.url) ? $request.url : "";
+  function decodeJwtUid(token) {
+    if (!token || typeof token !== "string") return null;
+    const parts = token.replace(/^Bearer\s+/i, "").trim().split(".");
+    if (parts.length < 2) return null;
+    try {
+      let b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      let output = "";
+      if (typeof atob === "function") {
+        output = atob(b64);
+      } else {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+        const str = b64.replace(/=+$/, "");
+        for (let bc = 0, bs = 0, buffer, idx = 0; (buffer = str.charAt(idx++)); ) {
+          buffer = chars.indexOf(buffer);
+          if (~buffer) {
+            bs = bc % 4 ? bs * 64 + buffer : buffer;
+            if (bc++ % 4) output += String.fromCharCode(255 & (bs >> (-2 * bc & 6)));
+          }
+        }
+      }
+      if (!output) return null;
+      const payload = JSON.parse(output);
+      return (payload && (payload.user_id || payload.sub || payload.uid)) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function extractSelfUidFromHeaders(headers) {
+    if (!headers || typeof headers !== "object") return null;
+    for (const k of Object.keys(headers)) {
+      if (["authorization", "x-firebase-auth", "x-auth-token"].includes(k.toLowerCase())) {
+        const uid = decodeJwtUid(headers[k]);
+        if (uid) return String(uid);
+      }
+    }
+    return null;
+  }
+
+  const req = typeof $request !== "undefined" && $request ? $request : {};
+  const reqUrl = req.url || "";
+  const reqHeaders = req.headers || {};
+
+  // Không can thiệp endpoint generateFilteredImage (do locket_pb_req.js xử lý riêng)
+  if (reqUrl.includes("generateFilteredImage")) {
+    return $done({});
+  }
+
+  // =========================================================================
+  // 1. CHIỀU REQUEST: Xóa cache 304 & phản hồi changeProfileInfo thành công
+  // =========================================================================
+  if (typeof $response === "undefined") {
     if (reqUrl.includes("changeProfileInfo")) {
-        $done({
-            response: {
-                status: 200,
-                headers: {
-                    "Content-Type": "application/json; charset=utf-8",
-                    "Access-Control-Allow-Origin": "*"
-                },
-                body: JSON.stringify({
-                    data: { badge: "locket_gold", badge_tier: "gold", is_gold: true, success: true },
-                    result: { badge: "locket_gold", badge_tier: "gold", is_gold: true, success: true }
-                })
-            }
-        });
-        return;
-    }
-
-    let headers = Object.assign({}, ($request && $request.headers) || {});
-
-    // Xóa triệt để header cache gây lỗi 304 Not Modified
-    for (let k of Object.keys(headers)) {
-        if (['if-none-match', 'if-modified-since', 'x-revenuecat-etag'].includes(k.toLowerCase())) {
-            delete headers[k];
+      const payload = Object.assign({}, GOLD_PROPS, { success: true });
+      return $done({
+        response: {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*"
+          },
+          body: JSON.stringify({ data: payload, result: payload })
         }
+      });
     }
 
-    $done({ headers: headers });
-}
-
-// =========================================================================
-// 2. CHIỀU RESPONSE: Mở khóa kết quả ảnh, gỡ mờ (unblur) & cấp quyền VIP
-// =========================================================================
-else {
-    const reqUrl = (typeof $request !== "undefined" && $request.url) ? $request.url : "";
-    if (reqUrl.includes("generateFilteredImage")) {
-        $done({});
-        return;
+    const headers = Object.assign({}, reqHeaders);
+    for (const k of Object.keys(headers)) {
+      if (["if-none-match", "if-modified-since", "x-revenuecat-etag"].includes(k.toLowerCase())) {
+        delete headers[k];
+      }
     }
+    return $done({ headers });
+  }
 
-    let body = $response.body;
-    let status = $response.status || $response.statusCode || 200;
+  // =========================================================================
+  // 2. CHIỀU RESPONSE: Mở khóa kết quả ảnh, gỡ mờ (unblur) & cấp quyền VIP
+  // =========================================================================
+  let body = $response.body;
+  let status = $response.status || $response.statusCode || 200;
 
-    // Kiểm tra cấu hình argument (VD: all_friends=true để mở huy hiệu vàng cho tất cả bạn bè)
-    const customArg = (typeof $argument === "string" && $argument.trim()) ? $argument.trim().toLowerCase() : "";
-    const unlockAllFriends = customArg.includes("all_friends=true") || customArg.includes("gold_all=true");
+  const isFriendsOrFeed = /getFriends|getUsers|fetchFriends|getRecipients|recipients|moments|fetchMoments|getMoments|contacts|friendships|friend_list|getFeed|fetchFeed|getFollowers|getFollowing|getPeople|searchUsers|suggestedFriends|friend_requests|pendingFriends/i.test(reqUrl);
+  const isSelfAccountEndpoint = !isFriendsOrFeed && /getAccountInfo|accountInfo|getSelf|getSubscription|checkSubscription|getEntitlements|changeProfileInfo|updateProfile|syncUser/i.test(reqUrl);
 
-    // Khởi tạo tập hợp VIP từ hạt giống có sẵn
-    let vipSet = new Set(BASE_VIP_USERS.map(u => String(u).toLowerCase().trim()));
+  const customArg = typeof $argument === "string" ? $argument.trim().toLowerCase() : "";
+  const unlockAllFriends = customArg.includes("all_friends=true") || customArg.includes("gold_all=true");
 
-    // Hàm giải mã an toàn UID của chủ tài khoản từ Firebase JWT Authorization Header
-    function extractSelfUidFromHeaders(headers) {
-        if (!headers || typeof headers !== "object") return null;
-        const auth = headers["authorization"] || headers["Authorization"] || headers["AUTHORIZATION"] || "";
-        if (!auth || typeof auth !== "string") return null;
-        const token = auth.replace(/^Bearer\s+/i, "").trim();
-        const parts = token.split(".");
-        if (parts.length >= 2) {
-            try {
-                let base64Url = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-                while (base64Url.length % 4) base64Url += "=";
-                let output = "";
-                let str = String(base64Url).replace(/=+$/, "");
-                const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
-                for (let bc = 0, bs, buffer, idx = 0; buffer = str.charAt(idx++); ~buffer && (bs = bc % 4 ? bs * 64 + buffer : buffer, bc++ % 4) ? output += String.fromCharCode(255 & bs >> (-2 * bc & 6)) : 0) {
-                    buffer = chars.indexOf(buffer);
-                }
-                if (output) {
-                    const payload = JSON.parse(output);
-                    return payload.user_id || payload.sub || payload.uid || null;
-                }
-            } catch (e) {}
+  const vipSet = new Set(BASE_VIP_USERS.map((u) => String(u).toLowerCase().trim()));
+
+  const jwtSelfUid = extractSelfUidFromHeaders(reqHeaders);
+  let myUid = storeRead(SELF_UID_KEY) || "";
+  if (jwtSelfUid) {
+    myUid = jwtSelfUid;
+    storeWrite(SELF_UID_KEY, myUid);
+  }
+  const myUidLower = String(myUid).toLowerCase().trim();
+  if (myUidLower) vipSet.add(myUidLower);
+
+  const myUname = storeRead(SELF_USERNAME_KEY);
+  if (myUname) vipSet.add(String(myUname).toLowerCase().trim());
+
+  try {
+    const rawVip = storeRead(VIP_STORE_KEY);
+    if (rawVip) {
+      const list = JSON.parse(rawVip);
+      if (Array.isArray(list)) {
+        for (const id of list) {
+          if (id) vipSet.add(String(id).toLowerCase().trim());
         }
-        return null;
+      }
+    }
+  } catch (e) {}
+
+  let selfSynced = false;
+  function unlockSelfUser(userNode) {
+    if (!userNode || typeof userNode !== "object") return;
+    applyGoldBadge(userNode);
+    userNode.can_use_filters = true;
+    userNode.can_use_gold_features = true;
+    userNode.can_generate_filtered_image = true;
+    userNode.can_create_filtered_image = true;
+    userNode.has_ai_access = true;
+    userNode.filter_access = true;
+
+    const actual = userNode.user && typeof userNode.user === "object" ? userNode.user : userNode;
+    const rawUid = String(
+      actual.uid || actual.user_id || actual.id || userNode.uid || userNode.user_id || userNode.id || myUid || ""
+    ).trim();
+    const uidLower = rawUid.toLowerCase();
+    const username = String(actual.username || userNode.username || "").toLowerCase().trim();
+
+    if (rawUid) {
+      if (!myUid) myUid = rawUid;
+      storeWrite(SELF_UID_KEY, rawUid);
+      vipSet.add(uidLower);
+    }
+    if (username) {
+      storeWrite(SELF_USERNAME_KEY, username);
+      vipSet.add(username);
     }
 
-    // Nhận diện chính xác UID của chủ máy từ JWT Header hoặc bộ nhớ đã lưu
-    const reqHeaders = (typeof $request !== "undefined" && $request && $request.headers) ? $request.headers : {};
-    const jwtSelfUid = extractSelfUidFromHeaders(reqHeaders);
-    let myUid = (typeof $persistentStore !== "undefined") ? $persistentStore.read(SELF_UID_KEY) : null;
-    if (jwtSelfUid) {
-        myUid = jwtSelfUid;
-        if (typeof $persistentStore !== "undefined") {
-            $persistentStore.write(myUid, SELF_UID_KEY);
+    if (selfSynced || typeof $httpClient === "undefined") return;
+    selfSynced = true;
+
+    if (ENABLE_VIP_REMOTE_SYNC && WORKER_HOST && (uidLower || username)) {
+      try {
+        $httpClient.get(
+          `${WORKER_HOST}/api/register-vip?uid=${encodeURIComponent(rawUid)}&username=${encodeURIComponent(username)}`,
+          () => {}
+        );
+      } catch (e) {}
+    }
+
+    const authHeader = reqHeaders.authorization || reqHeaders.Authorization;
+    if (authHeader) {
+      const lastSyncTime = Number(storeRead("LOCKET_PROFILE_BADGE_SYNCED") || 0);
+      const now = Date.now();
+      if (!lastSyncTime || now - lastSyncTime > 3600000) {
+        storeWrite("LOCKET_PROFILE_BADGE_SYNCED", now);
+        try {
+          $httpClient.post(
+            {
+              url: "https://api.locketcamera.com/changeProfileInfo",
+              headers: {
+                Authorization: authHeader,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ data: { badge: "locket_gold" } })
+            },
+            () => {}
+          );
+        } catch (e) {}
+      }
+    }
+  }
+
+  function transformNode(node, depth) {
+    if (!node || typeof node !== "object" || depth > 8) return;
+
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        transformNode(node[i], depth + 1);
+      }
+      return;
+    }
+
+    const actualUser = node.user && typeof node.user === "object" ? node.user : node;
+    const nodeUid = String(
+      actualUser.uid || actualUser.user_id || actualUser.id || node.uid || node.user_id || node.id || ""
+    )
+      .toLowerCase()
+      .trim();
+    const hasIdentity = Boolean(nodeUid || actualUser.username || node.username);
+
+    const isSelf = Boolean(
+      (myUidLower && nodeUid && nodeUid === myUidLower) ||
+        (typeof node.email === "string" && node.email.includes("@")) ||
+        node.push_token ||
+        node.fcm_token ||
+        (isSelfAccountEndpoint && hasIdentity)
+    );
+
+    if (isSelf) {
+      unlockSelfUser(node);
+    } else if (unlockAllFriends || isNodeVip(node, vipSet)) {
+      applyGoldBadge(node);
+    }
+
+    for (const f of FALSE_FLAGS) {
+      if (f in node) node[f] = false;
+    }
+    for (const t of TRUE_FLAGS) {
+      if (t in node) node[t] = true;
+    }
+
+    const clearUrl =
+      node.unblurred_url ||
+      node.unlocked_url ||
+      node.result_url ||
+      node.image_url ||
+      node.transformed_image_url ||
+      node.url;
+    if (typeof clearUrl === "string" && clearUrl.startsWith("http")) {
+      if ("blurred_url" in node) node.blurred_url = clearUrl;
+      if ("blurred_image_url" in node) node.blurred_image_url = clearUrl;
+      if ("preview_url" in node && node.is_blurred) node.preview_url = clearUrl;
+    }
+
+    for (const k of Object.keys(node)) {
+      if (!SKIP_KEYS.has(k)) {
+        if (vipSet.has(k.toLowerCase().trim()) && node[k] && typeof node[k] === "object") {
+          applyGoldBadge(node[k]);
         }
+        transformNode(node[k], depth + 1);
+      }
     }
-    if (myUid) vipSet.add(String(myUid).toLowerCase().trim());
-    const myUname = (typeof $persistentStore !== "undefined") ? $persistentStore.read(SELF_USERNAME_KEY) : null;
-    if (myUname) vipSet.add(String(myUname).toLowerCase().trim());
+  }
 
-    // Nạp thêm danh sách VIP từ bộ nhớ thiết bị ($persistentStore)
-    if (typeof $persistentStore !== "undefined") {
-        try {
-            const rawVip = $persistentStore.read(VIP_STORE_KEY);
-            if (rawVip) {
-                const list = JSON.parse(rawVip);
-                if (Array.isArray(list)) {
-                    for (let id of list) {
-                        if (id) vipSet.add(String(id).toLowerCase().trim());
-                    }
-                }
+  if (!isFriendsOrFeed && (status === 402 || status === 403 || status === 400)) {
+    status = 200;
+  }
+
+  if (body && typeof body === "string") {
+    try {
+      const obj = JSON.parse(body);
+      if (!isFriendsOrFeed && obj && typeof obj === "object") {
+        for (const k of ["data", "result", "user"]) {
+          const sub = obj[k];
+          const subUid = sub && sub.uid ? String(sub.uid).toLowerCase().trim() : "";
+          if (
+            sub &&
+            typeof sub === "object" &&
+            !Array.isArray(sub) &&
+            (sub.email || isSelfAccountEndpoint || (myUidLower && subUid && subUid === myUidLower))
+          ) {
+            applyGoldBadge(obj);
+            break;
+          }
+        }
+      }
+      transformNode(obj, 0);
+      body = JSON.stringify(obj);
+    } catch (e) {}
+  }
+
+  if (ENABLE_VIP_REMOTE_SYNC && WORKER_HOST && typeof $httpClient !== "undefined") {
+    try {
+      $httpClient.get(`${WORKER_HOST}/api/vip-users`, (err, resp, data) => {
+        const code = (resp && (resp.status || resp.statusCode)) || 0;
+        if (!err && code === 200 && data) {
+          try {
+            const resData = JSON.parse(data);
+            if (resData && Array.isArray(resData.identifiers)) {
+              storeWrite(VIP_STORE_KEY, JSON.stringify(resData.identifiers));
             }
-        } catch (e) {}
+          } catch (e) {}
+        }
+      });
+    } catch (e) {}
+  }
+
+  const respHeaders = Object.assign({}, ($response && $response.headers) || {});
+  for (const k of Object.keys(respHeaders)) {
+    if (["content-encoding", "content-length", "transfer-encoding", "etag"].includes(k.toLowerCase())) {
+      delete respHeaders[k];
     }
+  }
+  respHeaders["content-type"] = "application/json; charset=utf-8";
 
-    if (body && typeof body === "string") {
-        try {
-            let obj = JSON.parse(body);
-            const isFriendsOrFeed = /getFriends|getUsers|fetchFriends|getRecipients|recipients|moments|fetchMoments|getMoments|contacts/i.test(reqUrl);
-
-            // Chỉ gỡ lỗi 402/403 cho tính năng Filter, TUYỆT ĐỐI không ghi đè làm mất dữ liệu bạn bè hay moments
-            if (!isFriendsOrFeed && (status === 402 || status === 403 || status === 400)) {
-                status = 200;
-                if (obj && obj.error && reqUrl.includes("generateFilteredImage")) {
-                    obj = {
-                        result: {
-                            status: 200,
-                            is_gold: true,
-                            is_locked: false,
-                            requires_gold: false,
-                            unlocked: true,
-                            data: obj.error.details || {}
-                        }
-                    };
-                }
-            }
-
-            function unlockSelfUser(userNode) {
-                if (!userNode || typeof userNode !== "object") return;
-                applyGoldBadge(userNode);
-                userNode.can_use_filters = true;
-                userNode.can_use_gold_features = true;
-                userNode.can_generate_filtered_image = true;
-                userNode.can_create_filtered_image = true;
-                userNode.has_ai_access = true;
-                userNode.filter_access = true;
-
-                const actual = (userNode.user && typeof userNode.user === "object") ? userNode.user : userNode;
-                const uid = String(actual.uid || actual.user_id || actual.id || userNode.uid || userNode.user_id || userNode.id || myUid || "").toLowerCase().trim();
-                const username = String(actual.username || userNode.username || "").toLowerCase().trim();
-
-                if (typeof $persistentStore !== "undefined") {
-                    if (uid) $persistentStore.write(uid, SELF_UID_KEY);
-                    if (username) $persistentStore.write(username, SELF_USERNAME_KEY);
-                }
-                if (uid) vipSet.add(uid);
-                if (username) vipSet.add(username);
-
-                // Tự động đồng bộ tài khoản chủ máy lên Worker để người dùng module khác thấy Gold
-                if ((uid || username) && typeof $httpClient !== "undefined") {
-                    try {
-                        $httpClient.get(`${WORKER_HOST}/api/register-vip?uid=${encodeURIComponent(uid)}&username=${encodeURIComponent(username)}`, function() {});
-                    } catch (e) {}
-                }
-
-                // Tự động kích hoạt huy hiệu locket_gold trực tiếp lên máy chủ chính chủ api.locketcamera.com
-                const authHeader = reqHeaders["authorization"] || reqHeaders["Authorization"];
-                if (authHeader && typeof $httpClient !== "undefined") {
-                    const lastSyncTime = (typeof $persistentStore !== "undefined") ? $persistentStore.read("LOCKET_PROFILE_BADGE_SYNCED") : null;
-                    const now = Date.now();
-                    if (!lastSyncTime || (now - Number(lastSyncTime)) > 3600000) {
-                        if (typeof $persistentStore !== "undefined") {
-                            $persistentStore.write(String(now), "LOCKET_PROFILE_BADGE_SYNCED");
-                        }
-                        try {
-                            $httpClient.post({
-                                url: "https://api.locketcamera.com/changeProfileInfo",
-                                headers: {
-                                    "Authorization": authHeader,
-                                    "Content-Type": "application/json"
-                                },
-                                body: JSON.stringify({
-                                    data: {
-                                        badge: "locket_gold"
-                                    }
-                                })
-                            }, function() {});
-                        } catch (e) {}
-                    }
-                }
-            }
-
-            // 1. Chỉ mở khóa Self nếu payload là hồ sơ của chính chủ máy (khớp myUid hoặc có email tài khoản)
-            const isSingleUserProfile = Boolean(
-                !isFriendsOrFeed &&
-                ((obj && obj.data && typeof obj.data === "object" && !Array.isArray(obj.data) && (obj.data.email || (myUid && obj.data.uid === myUid))) ||
-                 (obj && obj.result && typeof obj.result === "object" && !Array.isArray(obj.result) && (obj.result.email || (myUid && obj.result.uid === myUid))) ||
-                 (obj && obj.user && typeof obj.user === "object" && !Array.isArray(obj.user) && (obj.user.email || (myUid && obj.user.uid === myUid))))
-            );
-
-            if (isSingleUserProfile) {
-                applyGoldBadge(obj);
-                unlockSelfUser(obj.data || obj.result || obj.user || obj);
-            }
-
-            // 2. Duyệt phân biệt chính xác Bạn bè và Chủ máy (Bảo toàn 100% streak và danh sách bạn bè)
-            function transformNode(node) {
-                if (!node || typeof node !== "object") return;
-
-                if (Array.isArray(node)) {
-                    for (let i = 0; i < node.length; i++) {
-                        transformNode(node[i]);
-                    }
-                    return;
-                }
-
-                const actualUser = (node.user && typeof node.user === "object") ? node.user : node;
-                const nodeUid = String(actualUser.uid || actualUser.user_id || actualUser.id || node.uid || node.user_id || node.id || "").toLowerCase().trim();
-
-                // Chỉ nhận là Self nếu trùng khớp chính xác UID chủ máy hoặc chứa email cá nhân / push_token riêng tư
-                // (Bạn bè trong Locket không bao giờ có email hoặc push_token, nhưng CÓ THỂ có phone_number từ danh bạ)
-                const isSelf = Boolean(
-                    (myUid && nodeUid && nodeUid === myUid.toLowerCase()) ||
-                    ("email" in node && node.email && typeof node.email === "string" && node.email.includes("@")) ||
-                    ("push_token" in node && node.push_token) ||
-                    ("fcm_token" in node && node.fcm_token)
-                );
-
-                if (isSelf) {
-                    unlockSelfUser(node);
-                } else {
-                    // Đây là Bạn bè (Friend): Bảo toàn 100% streak, locket_count, thông tin tài khoản
-                    const isVipFriend = unlockAllFriends || isNodeVip(node, vipSet);
-
-                    if (isVipFriend) {
-                        applyGoldBadge(node);
-                        if (node.user && typeof node.user === "object") {
-                            applyGoldBadge(node.user);
-                        }
-                        if (node.friend && typeof node.friend === "object") {
-                            applyGoldBadge(node.friend);
-                        }
-                    }
-                }
-
-                // Gỡ bỏ các cờ che mờ & đòi tiền trên ảnh/filter
-                const falseFlags = [
-                    "is_locked", "locked", "requires_gold", "require_gold",
-                    "gold_only", "is_gold_only", "paywall", "show_paywall",
-                    "show_upsell", "upsell", "blurred", "is_blurred", "needs_gold"
-                ];
-                for (let f of falseFlags) {
-                    if (f in node) node[f] = false;
-                }
-
-                const trueFlags = [
-                    "can_view", "unlocked", "is_unlocked", "is_free", "free",
-                    "can_use_filter", "allowed", "can_use_filters"
-                ];
-                for (let t of trueFlags) {
-                    if (t in node) node[t] = true;
-                }
-
-                // Đổi link ảnh mờ thành link ảnh rõ nét thành phẩm
-                const clearUrl = node.unblurred_url || node.unlocked_url || node.result_url || node.image_url || node.transformed_image_url || node.url;
-                if (clearUrl && typeof clearUrl === "string" && clearUrl.startsWith("http")) {
-                    if ("blurred_url" in node) node.blurred_url = clearUrl;
-                    if ("blurred_image_url" in node) node.blurred_image_url = clearUrl;
-                    if ("preview_url" in node && node.is_blurred) node.preview_url = clearUrl;
-                }
-
-                // Duyệt sâu các trường con mà không làm hỏng cấu trúc
-                for (let k of Object.keys(node)) {
-                    if (k !== "badge" && k !== "is_gold" && k !== "has_gold" && k !== "tier" && k !== "gold") {
-                        if (vipSet.has(k.toLowerCase().trim()) && node[k] && typeof node[k] === "object") {
-                            applyGoldBadge(node[k]);
-                        }
-                        transformNode(node[k]);
-                    }
-                }
-            }
-
-            transformNode(obj);
-            body = JSON.stringify(obj);
-        } catch (e) {}
-    }
-
-    // Tự động tải ngầm danh sách VIP mới nhất từ Worker vào bộ nhớ thiết bị
-    if (typeof $httpClient !== "undefined") {
-        try {
-            $httpClient.get(`${WORKER_HOST}/api/vip-users`, function(err, resp, data) {
-                if (!err && data) {
-                    try {
-                        const resData = JSON.parse(data);
-                        if (resData && Array.isArray(resData.identifiers) && typeof $persistentStore !== "undefined") {
-                            $persistentStore.write(JSON.stringify(resData.identifiers), VIP_STORE_KEY);
-                        }
-                    } catch (e) {}
-                }
-            });
-        } catch (e) {}
-    }
-
-    let respHeaders = Object.assign({}, ($response && $response.headers) || {});
-    delete respHeaders["Content-Encoding"];
-    delete respHeaders["content-encoding"];
-    delete respHeaders["Content-Length"];
-    delete respHeaders["content-length"];
-    delete respHeaders["Transfer-Encoding"];
-    delete respHeaders["transfer-encoding"];
-    respHeaders["content-type"] = "application/json; charset=utf-8";
-
-    $done({
-        status: status,
-        headers: respHeaders,
-        body: body
-    });
-}
+  return $done({ status, headers: respHeaders, body });
+})();

@@ -8,7 +8,7 @@
 var ua = (typeof $request !== "undefined" && $request && $request.headers) ? ($request.headers["User-Agent"] || $request.headers["user-agent"] || "") : "";
 var obj = {};
 try {
-    obj = JSON.parse($response.body);
+    obj = JSON.parse((typeof $response !== "undefined" && $response && $response.body) || "{}");
 } catch (e) {
     obj = {};
 }
@@ -201,8 +201,8 @@ Object.assign(obj.entries, {
     gold_active: "true",
     all_filters_free: "true",
     unlocked_filters: "true",
-    camera_filter_max_count: "50",
-    max_camera_filters: "50"
+    camera_filter_max_count: "68",
+    max_camera_filters: "68"
 });
 
 // 2. CHẶN QUẢNG CÁO & TẮT TRACKING (SENTRY)
@@ -3828,6 +3828,47 @@ var locketCelebrityFilterConfig = {
   cameraFilterConfig: locketCameraFilterConfig
 };
 
+// Gán đầy đủ camera_filter_config & các key camera/live_photos/upload vào obj.entries
+obj.entries.camera_filter_config = JSON.stringify(locketCameraFilterConfig);
+obj.entries.camera_filter_fetch_cache_max_age_seconds = "0";
+obj.entries.camera_filter_storage_bucket = "gs://locket-filters";
+obj.entries.camera_filter_max_count = String(customPhotoboothFilters.length);
+obj.entries.max_camera_filters = String(customPhotoboothFilters.length);
+obj.entries.live_photos = JSON.stringify({
+    capture: true,
+    video: true,
+    viewing: true,
+    catch_up: true,
+    widget_playback: true,
+    widget_looping_mode: "never"
+});
+obj.entries.capture_classification_config = JSON.stringify({
+    detection: true,
+    debug_caption: false,
+    expanded_sheet_legacy_support: true,
+    display_reaction_suggestions: true
+});
+obj.entries.video_sound_enabled = "true";
+obj.entries.microphone_enabled = "true";
+obj.entries.camera_microphone_enabled = "true";
+obj.entries.audio_session_deactivation_enabled = "true";
+obj.entries.zoom_enabled = "true";
+obj.entries.video_quality_mbps = String(QUALITY_MBPS);
+obj.entries.max_file_size = String(MAX_SIZE_BYTES);
+obj.entries.max_upload_bytes = String(MAX_SIZE_BYTES);
+obj.entries.camera_roll_preview_enabled = "true";
+obj.entries.camera_roll_video_enabled = "true";
+obj.entries.camera_roll_video_upload_enabled = "true";
+obj.entries.internal_camera_roll_video_upload_enabled = "true";
+obj.entries.longer_camera_roll_videos_enabled = "true";
+obj.entries.upload_main = "false";
+obj.entries.upload_main_image_quality = "1.0";
+obj.entries.upload_main_image_size = "1440";
+obj.entries.upload_thumbnail_image_quality = "1.0";
+obj.entries.upload_thumbnail_image_size = "1020";
+obj.entries.upload_use_webp_thumbnails = "true";
+obj.entries.cdn_domain_replacements_video = "true";
+
 // 4. BẠN BÈ, GIỚI HẠN & ĐỀ XUẤT KẾT BẠN
 // ============================================================
 Object.assign(obj.entries, {
@@ -3979,7 +4020,7 @@ Object.assign(obj.entries, {
                 corner_radius: 28.0,
                 glow_effect: true,
                 glow_color: "#1D9BF0",
-                overlay_asset: "https://locket.dinhtuanvpbq.workers.dev/assets/verified_badge.png"
+                overlay_asset: "royal_crown_frame"
             }
         ]
     }),
@@ -5040,7 +5081,6 @@ Object.assign(obj.entries, {
                                         "type": "static_content"
                                 }
                         },
-
                         {
                                 "overlay_id": "caption:feeling_cute",
                                 "source": "remote",
@@ -5099,54 +5139,6 @@ Object.assign(obj.entries, {
                                         },
                                         "max_lines": 1,
                                         "text": "Tuất",
-                                        "text_color": "#FFFFFFE6",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
-                                "overlay_id": "caption:wedding_time",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#FFE4E1",
-                                                        "#E73C7E"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "💍",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Wedding Time!",
-                                        "localized_text": {
-                                                "en": "Wedding Time!",
-                                                "vn": "Đám cưới nè!"
-                                        },
-                                        "text_color": "#FFFFFFE6",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
-                                "overlay_id": "caption:cam_thay_hanh_phuc",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#EC407A",
-                                                        "#F8BBD0"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "🇻🇳",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Cảm thấy hạnh phúc",
-                                        "localized_text": {
-                                                "en": "Feeling Happy",
-                                                "vn": "Cảm thấy hạnh phúc"
-                                        },
                                         "text_color": "#FFFFFFE6",
                                         "type": "static_content"
                                 }
@@ -5259,26 +5251,6 @@ Object.assign(obj.entries, {
                                         },
                                         "max_lines": 1,
                                         "text": "Cinema Time!",
-                                        "text_color": "#FFFFFFE6",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
-                                "overlay_id": "caption:dating_time",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#E91E63",
-                                                        "#F44336"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "💕",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Dating Time!",
                                         "text_color": "#FFFFFFE6",
                                         "type": "static_content"
                                 }
@@ -5806,26 +5778,6 @@ Object.assign(obj.entries, {
                                 }
                         },
                         {
-                                "overlay_id": "caption:dang_ban_tuong_tu",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#1A2980",
-                                                        "#26D0CE"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "💭",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Đang bận tương tư",
-                                        "text_color": "#FFFFFF",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
                                 "overlay_id": "caption:mo_hon_nhung_tam_hien",
                                 "source": "remote",
                                 "caption": {
@@ -5841,26 +5793,6 @@ Object.assign(obj.entries, {
                                         },
                                         "max_lines": 1,
                                         "text": "Mỏ hỗn nhưng tâm hiền",
-                                        "text_color": "#FFFFFF",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
-                                "overlay_id": "caption:muon_duoc_om",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#FF9A9E",
-                                                        "#FECFEF"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "🫂",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Muốn được ôm",
                                         "text_color": "#FFFFFF",
                                         "type": "static_content"
                                 }
@@ -7200,26 +7132,6 @@ Object.assign(obj.entries, {
                                 }
                         },
                         {
-                                "overlay_id": "caption:mac_bay_tinh_yeu",
-                                "source": "remote",
-                                "caption": {
-                                        "background": {
-                                                "colors": [
-                                                        "#EE9CA7",
-                                                        "#FFDDE1"
-                                                ]
-                                        },
-                                        "icon": {
-                                                "data": "💘",
-                                                "type": "emoji"
-                                        },
-                                        "max_lines": 1,
-                                        "text": "Mắc bẫy tình yêu",
-                                        "text_color": "#000000E6",
-                                        "type": "static_content"
-                                }
-                        },
-                        {
                                 "overlay_id": "caption:song_gio_phu_doi_trai",
                                 "source": "remote",
                                 "caption": {
@@ -7331,22 +7243,87 @@ Object.assign(obj.entries, {
 });
 
 // ============================================================
-// 9. HÀM VẢ CỰC MẠNH (FORCE OVERRIDE ĐÈ TẤT CẢ GIÁ TRỊ VỀ GOLD & 45S)
+// 9. BỔ SUNG TÍNH NĂNG ẨN LOCKET iOS 2.75.0 (CHƯA CÓ Ở BẢN CŨ)
+// ============================================================
+Object.assign(obj.entries, {
+    // --- Giao diện & Điều hướng mới 2.75.0 ---
+    liquid_glass_navigation_enabled: "true",        // Thanh điều hướng Liquid Glass (style iOS mới)
+    history_undo_send_enabled: "true",              // Hoàn tác / thu hồi moment vừa gửi trên timeline History
+    camera_viewfinder_shop_button_hidden: "true",   // Ẩn nút Shop thừa trên màn hình camera
+
+    // --- Camera, Video & Camera Styles (13 bộ lọc film) ---
+    camera_roll_video_trimming_enabled: "true",     // Cắt (trim) video trực tiếp khi chọn từ Thư viện
+    camera_multitasking_access_enabled: "true",     // Dùng camera khi đa nhiệm (Split View / Slide Over / PiP)
+    camera_volume_button_enabled: "true",           // Chụp ảnh bằng nút tăng/giảm âm lượng
+    camera_try_again_button_enabled: "true",        // Hiện nút Try Again khi camera lỗi
+    camera_styles_enabled: "true",                  // Bật bộ Camera Styles giả lập film (Digicam, Leica, Polaroid, VHS...)
+    camera_styles_premium: "true",                  // Mở toàn bộ Camera Styles cao cấp
+
+    // --- Caption & Overlay đầy đủ cho 2.75.0 ---
+    overlays_config: JSON.stringify({               // Mở quyền GỬI Overlay (mặc định 2.75.0 tắt send_enabled)
+        legacy_captions_enabled: true,
+        send_enabled: true,
+        view_enabled: true
+    }),
+    overlay_button_config: JSON.stringify({         // Hiệu ứng nút Overlay trên camera
+        animation_style: 1,
+        border_style: "sparkles",
+        randomize_icons: false
+    }),
+    overlay_holiday_captions: "true",               // Bật nhóm Caption ngày lễ
+    overlay_status_captions: "true",                // Bật nhóm Status Captions
+    link_caption_enabled: "true",                   // Mở chèn link trong Caption (bổ sung cùng link_caption_link_enabled)
+    review_caption_location_enabled: "true",        // Bật đánh giá/review địa điểm trên Location Caption
+    caption_interaction_tips_enabled: "true",       // Hiện gợi ý tương tác trên Caption
+
+    // --- Trả lời bài, Chat, Nhóm, Rollcall & Kỷ niệm ---
+    history_activity_reply_enabled: "true",         // Nút trả lời bài trực tiếp từ History / hoạt động của bạn bè
+    chat_read_receipts: "true",                     // Hiện trạng thái đã xem trong đoạn chat
+    chat_read_receipts_mark_as_delivered_extension: "true", // Đánh dấu đã nhận trong chat
+    chat_list_friend_request_reminders_enabled: "true",     // Nhắc lời mời kết bạn trong danh sách chat
+    memory_share_enabled: "true",                   // Mở chia sẻ Memory (kỷ niệm)
+    screenshot_history_sharing_enabled: "true",     // Chia sẻ ảnh chụp màn hình History
+    rollcall_comment_replies: "true",               // Trả lời bình luận trên Rollcall
+    rollcall_profile_memories_enabled: "true",      // Hiện kỷ niệm Rollcall trên trang cá nhân
+    rollcall_memories_streaks_enabled: "true",      // Chuỗi kỷ niệm Rollcall
+    group_creation_enabled: "true",                 // Cho phép tạo nhóm
+    groups_user_limit: "100",                       // Nâng giới hạn thành viên mỗi nhóm (mặc định 16)
+    friends_sheet_prioritize_pending_requests: "true", // Đưa lời mời kết bạn đang chờ lên đầu
+
+    // --- Widget nâng cao & Chuỗi (Streak) ---
+    widget_frame_events_disabled: "false",          // Đảm bảo không bị tắt sự kiện khung viền Widget
+    widget_custom_frame: "true",                    // Mở khung viền tùy chỉnh trên Widget
+    widget_looping_mode: "true",                    // Chế độ Widget tự động chuyển ảnh
+    widget_pick_friend: "true",                     // Chọn bạn bè hiển thị trên Widget
+    widget_pick_special: "true",                    // Chọn người đặc biệt trên Widget
+    streak_reminders: "true",                       // Nhắc giữ chuỗi (top-level key)
+
+    // --- Tài khoản, QR, Upload & Menu Debug ẩn ---
+    debug_section_in_profile_menu: "true",          // Hiện mục Debug ẩn trong Profile/Settings (Remote Config Inspector)
+    change_password_enabled: "true",                // Bật mục đổi mật khẩu trong Settings
+    qr_code_discovery_tooltips_enabled: "true",     // Tooltip hướng dẫn QR Code
+    join_community_enabled: "true",                 // Nút tham gia cộng đồng (Community)
+    upload_use_webp_thumbnail: "true",              // Fix tên key chuẩn 2.75.0 (không có 's' ở cuối)
+    upload_use_heif_thumbnail: "false"              // Giữ tắt HEIF để tương thích tối đa mọi máy nhận
+});
+
+// ============================================================
+// 10. FORCE OVERRIDE CUỐI CÙNG (45S, CỜ GOLD & CHỐNG CACHE)
 // ============================================================
 function hamVaForceOverride(entries) {
     if (!entries || typeof entries !== "object") return;
-    
-    // 1. Vả thời lượng 45 giây vào mọi key video/duration
+
+    // 1. Ép thời lượng 45 giây vào mọi key video/duration
     var durationKeys = [
         "max_video_duration", "video_max_duration", "camera_roll_max_duration",
         "camera_roll_video_max_duration", "camera_roll_duration",
         "video_trim_max_duration", "trim_max_duration", "gold_max_duration", "goldMaxDuration"
     ];
     for (var i = 0; i < durationKeys.length; i++) {
-        entries[durationKeys[i]] = "45.0";
+        entries[durationKeys[i]] = durationStr;
     }
 
-    // 2. Vả cờ Gold & Miễn phí toàn bộ bộ lọc
+    // 2. Ép cờ Gold & miễn phí toàn bộ bộ lọc
     entries["is_gold"] = "true";
     entries["has_gold"] = "true";
     entries["is_gold_user"] = "true";
@@ -7369,79 +7346,22 @@ function hamVaForceOverride(entries) {
     entries["camera_filter_paywall_enabled"] = "false";
     entries["filter_upsell_enabled"] = "false";
 
-    // 3. Vả đè vô hiệu hóa cache cũ của iOS
+    // 3. Vô hiệu hóa cache cũ của iOS
     entries["cache_ttl_seconds"] = "0";
     entries["client_cache_ttl_sec"] = "0";
 }
 hamVaForceOverride(obj.entries);
 
-$done({
-    body: JSON.stringify(obj)
-});
+var rawStatus = (typeof $response !== "undefined" && $response && ($response.status || $response.statusCode)) || 200;
+var respStatus = (rawStatus === 304 || rawStatus >= 400) ? 200 : rawStatus;
+var respHeaders = Object.assign({}, (typeof $response !== "undefined" && $response && $response.headers) || {});
+for (var hk in respHeaders) {
+    if (Object.prototype.hasOwnProperty.call(respHeaders, hk)) {
+        if (["content-encoding", "content-length", "transfer-encoding", "etag"].indexOf(hk.toLowerCase()) !== -1) {
+            delete respHeaders[hk];
+        }
+    }
+}
+respHeaders["content-type"] = "application/json; charset=utf-8";
 
-// ============================================================
-    // 10. BỔ SUNG TÍNH NĂNG ẨN LOCKET iOS 2.75.0 (CHƯA CÓ Ở BẢN CŨ)
-    // ============================================================
-    Object.assign(obj.entries, {
-        // --- Giao diện & Điều hướng mới 2.75.0 ---
-        liquid_glass_navigation_enabled: "true",        // Thanh điều hướng Liquid Glass (style iOS mới)
-        history_undo_send_enabled: "true",              // Hoàn tác / thu hồi moment vừa gửi trên timeline History
-        camera_viewfinder_shop_button_hidden: "true",   // Ẩn nút Shop thừa trên màn hình camera
-
-        // --- Camera, Video & Camera Styles (13 bộ lọc film) ---
-        camera_roll_video_trimming_enabled: "true",     // Cắt (trim) video trực tiếp khi chọn từ Thư viện
-        camera_multitasking_access_enabled: "true",     // Dùng camera khi đa nhiệm (Split View / Slide Over / PiP)
-        camera_volume_button_enabled: "true",           // Chụp ảnh bằng nút tăng/giảm âm lượng
-        camera_try_again_button_enabled: "true",        // Hiện nút Try Again khi camera lỗi
-        camera_styles_enabled: "true",                  // Bật bộ Camera Styles giả lập film (Digicam, Leica, Polaroid, VHS...)
-        camera_styles_premium: "true",                  // Mở toàn bộ Camera Styles cao cấp
-
-        // --- Caption & Overlay đầy đủ cho 2.75.0 ---
-        overlays_config: JSON.stringify({               // Mở quyền GỬI Overlay (mặc định 2.75.0 tắt send_enabled)
-            legacy_captions_enabled: true,
-            send_enabled: true,
-            view_enabled: true
-        }),
-        overlay_button_config: JSON.stringify({         // Hiệu ứng nút Overlay trên camera
-            animation_style: 1,
-            border_style: "sparkles",
-            randomize_icons: false
-        }),
-        overlay_holiday_captions: "true",               // Bật nhóm Caption ngày lễ
-        overlay_status_captions: "true",                // Bật nhóm Status Captions
-        link_caption_enabled: "true",                   // Mở chèn link trong Caption (bổ sung cùng link_caption_link_enabled)
-        review_caption_location_enabled: "true",        // Bật đánh giá/review địa điểm trên Location Caption
-        caption_interaction_tips_enabled: "true",       // Hiện gợi ý tương tác trên Caption
-
-        // --- Trả lời bài, Chat, Nhóm, Rollcall & Kỷ niệm ---
-        history_activity_reply_enabled: "true",         // Nút trả lời bài trực tiếp từ History / hoạt động của bạn bè
-        chat_read_receipts: "true",                     // Hiện trạng thái đã xem trong đoạn chat
-        chat_read_receipts_mark_as_delivered_extension: "true", // Đánh dấu đã nhận trong chat
-        chat_list_friend_request_reminders_enabled: "true",     // Nhắc lời mời kết bạn trong danh sách chat
-        memory_share_enabled: "true",                   // Mở chia sẻ Memory (kỷ niệm)
-        screenshot_history_sharing_enabled: "true",     // Chia sẻ ảnh chụp màn hình History
-        rollcall_comment_replies: "true",               // Trả lời bình luận trên Rollcall
-        rollcall_profile_memories_enabled: "true",      // Hiện kỷ niệm Rollcall trên trang cá nhân
-        rollcall_memories_streaks_enabled: "true",      // Chuỗi kỷ niệm Rollcall
-        group_creation_enabled: "true",                 // Cho phép tạo nhóm
-        groups_user_limit: "100",                       // Nâng giới hạn thành viên mỗi nhóm (mặc định 16)
-        friends_sheet_prioritize_pending_requests: "true", // Đưa lời mời kết bạn đang chờ lên đầu
-
-        // --- Widget nâng cao & Chuỗi (Streak) ---
-        widget_frame_events_disabled: "false",          // Đảm bảo không bị tắt sự kiện khung viền Widget
-        widget_custom_frame: "true",                    // Mở khung viền tùy chỉnh trên Widget
-        widget_looping_mode: "true",                    // Chế độ Widget tự động chuyển ảnh
-        widget_pick_friend: "true",                     // Chọn bạn bè hiển thị trên Widget
-        widget_pick_special: "true",                    // Chọn người đặc biệt trên Widget
-        streak_reminders: "true",                       // Nhắc giữ chuỗi (top-level key)
-
-        // --- Tài khoản, QR, Upload & Menu Debug ẩn ---
-        debug_section_in_profile_menu: "true",          // Hiện mục Debug ẩn trong Profile/Settings (Remote Config Inspector)
-        change_password_enabled: "true",                // Bật mục đổi mật khẩu trong Settings
-        qr_code_discovery_tooltips_enabled: "true",     // Tooltip hướng dẫn QR Code
-        join_community_enabled: "true",                 // Nút tham gia cộng đồng (Community)
-        upload_use_webp_thumbnail: "true",              // Fix tên key chuẩn 2.75.0 (không có 's' ở cuối)
-        upload_use_heif_thumbnail: "false"              // Giữ tắt HEIF để tương thích tối đa mọi máy nhận
-    });
-
-$done({ body: JSON.stringify(obj) });
+$done({ status: respStatus, headers: respHeaders, body: JSON.stringify(obj) });
