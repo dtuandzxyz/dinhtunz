@@ -1,7 +1,6 @@
 // ========= Locket Photobooth & AI Filter Normalizer ========= //
 // Tác giả: MOUNT (dinhtunz)
 // Đã sửa:
-// - Xóa chuyển hướng cứng sang domain bên thứ ba (mhiep20077.workers.dev)
 // - Đồng bộ ASSET_URL_MAP với locketfix.js (thêm disco_lights & stk_dio_bearded_holiday)
 // - Sử dụng thực tế STICKER_ID_MAP, AI_PROMPTS, ASSET_URL_MAP trong request handler
 // - Strip đúng header cache/encoding/etag ở chiều response
