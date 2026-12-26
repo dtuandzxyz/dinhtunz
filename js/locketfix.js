@@ -5028,7 +5028,7 @@ Object.assign(obj.entries, {
                 ]
         },
         {
-                "section": "🎨 Decorative by MinhHiep08",
+                "section": "🎨 Decorative by MOUNT",
                 "items": [
                         {
                                 "overlay_id": "caption:bunniesept nah",
