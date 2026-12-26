@@ -384,7 +384,7 @@
   }
 
   // =========================================================================
-  // 1. CHIỀU REQUEST: CHUYỂN HƯỚNG QUA CLOUDFLARE WORKER (GIẤU DOMAIN RENDER)
+  // 1. CHIỀU REQUEST: GỬI THẲNG POST SANG WORKER BẰNG $httpClient (CHẶN LÊN LOCKET)
   // =========================================================================
   if (typeof $response === "undefined") {
     try {
@@ -393,13 +393,53 @@
       const headers = Object.assign({}, $request.headers || {});
       delete headers["host"];
       delete headers["Host"];
-      headers["Host"] = FILTER_WORKER_HOST;
+      delete headers["content-length"];
+      delete headers["Content-Length"];
+      delete headers["accept-encoding"];
+      delete headers["Accept-Encoding"];
 
+      if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
+        $httpClient.post(
+          {
+            url: TARGET_URL,
+            headers: headers,
+            body: $request.body || "",
+            timeout: 55
+          },
+          function (err, resp, data) {
+            if (err) {
+              console.log("[Locket_PB] Worker error: " + err);
+              return $done({
+                response: {
+                  status: 502,
+                  headers: { "Content-Type": "application/json; charset=utf-8" },
+                  body: JSON.stringify({ error: String(err) })
+                }
+              });
+            }
+
+            return $done({
+              response: {
+                status: (resp && resp.status) || 200,
+                headers: {
+                  "Content-Type": "application/json; charset=utf-8",
+                  "Access-Control-Allow-Origin": "*"
+                },
+                body: data || "{}"
+              }
+            });
+          }
+        );
+        return;
+      }
+
+      headers["Host"] = FILTER_WORKER_HOST;
       return $done({
         url: TARGET_URL,
         headers: headers
       });
     } catch (e) {
+      console.log("[Locket_PB] Exception: " + e);
       return $done({});
     }
   }
