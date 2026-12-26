@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DinhTunz Studio — 54 Filter AI &amp; 32 Khung Photobooth</title>
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>DinhTunz Studio</h1>
+        <p class="subtitle">54 Filter AI &amp; 32 Khung Photobooth • Dùng chung lượt • 3.000đ/lượt</p>
+      </div>
+      <button type="button" class="quota-pill" id="quotaPill">Đang tải lượt...</button>
+    </header>
+
+    <!-- Main Unified Mode Switcher -->
+    <nav class="mode-tabs" role="tablist">
+      <button type="button" class="mode-tab active" data-tab="ai" id="tabBtnAi">
+        ✨ Filter AI <span class="tab-count" id="aiCountBadge">54</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="booth" id="tabBtnBooth">
+        📸 Khung Photobooth <span class="tab-count">32</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: 54 FILTER AI (20 AI 3D Hot + 34 Sticker AI)                    -->
+    <!-- ===================================================================== -->
+    <section id="viewAi" class="layout">
+      <div class="panel stage-panel">
+        <div class="stage-box" id="stageBox">
+          <img id="previewImg" alt="Ảnh của bạn" hidden />
+          <div class="empty-stage" id="emptyStage">
+            <div class="empty-icon">✨</div>
+            <strong>Chọn hoặc chụp 1 ảnh để bắt đầu</strong>
+            <span>54 bộ lọc AI gộp chung (20 AI 3D Hot + 34 Sticker AI)</span>
+          </div>
+          <div class="processing-overlay" id="processingOverlay" hidden>
+            <div class="spinner"></div>
+            <strong>ĐANG RỬA ẢNH AI...</strong>
+            <span>Vui lòng đợi khoảng 5–15 giây</span>
+          </div>
+        </div>
+
+        <div class="selected-bar">
+          <div>
+            <small>Bộ lọc đang chọn</small>
+            <strong id="selectedFilterName">Chưa chọn bộ lọc</strong>
+          </div>
+          <button type="button" class="chip-btn" id="btnToggleCompare" hidden>Xem ảnh gốc</button>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn btn-secondary" id="btnUpload">Chọn ảnh</button>
+          <button type="button" class="btn btn-secondary" id="btnCamera">Chụp ảnh</button>
+          <button type="button" class="btn btn-primary" id="btnGenerate">Rửa ảnh AI</button>
+        </div>
+
+        <div class="result-actions" id="resultActions" hidden>
+          <button type="button" class="btn btn-save-full" id="btnSaveResult">Lưu / Chia sẻ</button>
+          <button type="button" class="btn btn-secondary" id="btnSendToBooth">Lồng vào Khung</button>
+        </div>
+
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden />
+        <input type="file" id="camInput" accept="image/*" capture="user" hidden />
+
+        <div class="account-strip">
+          <button type="button" class="link-btn" id="btnOpenTopup">Mua lượt (3.000đ/lượt)</button>
+          <button type="button" class="link-btn" id="btnOpenBackup">Mã TK</button>
+          <button type="button" class="link-btn muted-link" id="btnOpenAdmin">Admin</button>
+        </div>
+      </div>
+
+      <div class="panel picker-panel">
+        <div class="picker-head">
+          <h2>Bộ lọc AI</h2>
+          <span class="muted" id="providerStatus">Kiểm tra server...</span>
+        </div>
+        <div class="cat-tabs" id="aiCatTabs"></div>
+        <div class="filter-grid" id="filterGrid"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: 32 KHUNG PHOTOBOOTH / TREND / TẾT (FREE 0Đ)                    -->
+    <!-- ===================================================================== -->
+    <section id="viewBooth" class="layout" hidden>
+      <div class="panel stage-panel">
+        <div class="canvas-wrap">
+          <canvas id="boothCanvas" width="1080" height="1080"></canvas>
+          <div class="canvas-loading hidden" id="canvasLoading">Đang tải khung...</div>
+        </div>
+
+        <div class="stage-meta">
+          <div class="active-info">
+            <strong id="activeFrameName">Polaroid Ký Ức</strong>
+            <span id="activeFrameMeta">1:1 • 1080×1080 • 1 ô ảnh</span>
+          </div>
+          <div class="slot-pills" id="slotPills"></div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn btn-secondary" id="btnPickMulti">Chọn ảnh</button>
+          <button type="button" class="btn btn-secondary" id="btnOpenLiveCam">Chụp ngay</button>
+          <button type="button" class="btn btn-primary" id="btnSaveBooth">Lưu / Chia sẻ</button>
+        </div>
+
+        <input type="file" id="multiFileInput" accept="image/*" multiple hidden />
+        <input type="file" id="slotFileInput" accept="image/*" hidden />
+        <input type="file" id="camFallbackInput" accept="image/*" capture="user" hidden />
+
+        <div class="tools-box">
+          <div class="tool-row">
+            <span class="tool-label">Bộ lọc màu</span>
+            <div class="cat-tabs" id="toneChips"></div>
+          </div>
+          <div class="tool-row">
+            <div class="slider-group">
+              <label for="zoomRange">Zoom <span id="zoomVal">100%</span></label>
+              <input type="range" id="zoomRange" min="100" max="260" value="100" />
+            </div>
+            <div class="slider-group">
+              <label for="xRange">Ngang <span id="xVal">0%</span></label>
+              <input type="range" id="xRange" min="-100" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <label for="yRange">Dọc <span id="yVal">0%</span></label>
+              <input type="range" id="yRange" min="-100" max="100" value="0" />
+            </div>
+          </div>
+          <div class="mini-actions">
+            <button type="button" class="chip-btn" id="btnFlipSlot">Lật ngang</button>
+            <button type="button" class="chip-btn" id="btnResetSlot">Căn lại</button>
+            <button type="button" class="chip-btn" id="btnSwapSlot">Đổi chỗ ô</button>
+            <button type="button" class="chip-btn danger" id="btnClearSlot">Xóa ô</button>
+          </div>
+          <p class="hint">
+            Nhấn trực tiếp vào ô trên khung để chọn/đổi ảnh, kéo thả bằng ngón tay để căn góc.
+            Bấm <strong>Lưu / Chia sẻ</strong> tốn <strong>1 lượt</strong> (dùng chung với Tab Filter AI) để xuất ảnh nét <strong>không watermark</strong>.
+          </p>
+          <div class="account-strip">
+            <button type="button" class="link-btn" id="btnOpenTopupBooth">Mua lượt (3.000đ/lượt)</button>
+            <button type="button" class="link-btn muted-link" id="btnOpenAdminBooth">Admin</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel picker-panel">
+        <div class="picker-head">
+          <h2>32 Khung Photobooth</h2>
+          <div class="ratio-toggle" id="ratioToggle"></div>
+        </div>
+        <div class="cat-tabs" id="frameCatTabs"></div>
+        <div class="frame-grid" id="frameGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Live Camera Modal (Photobooth) -->
+  <div class="modal" id="cameraModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="camTitle">Chụp ô #1</h3>
+        <button type="button" class="icon-btn" id="btnCloseCam">✕</button>
+      </div>
+      <div class="cam-stage">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <div class="countdown" id="camCountdown" hidden>3</div>
+      </div>
+      <div class="action-row" style="margin-top:12px">
+        <button type="button" class="btn btn-secondary" id="btnSwitchCam">Đổi cam</button>
+        <button type="button" class="btn btn-primary" id="btnShutter">Chụp (3s)</button>
+        <button type="button" class="btn btn-secondary" id="btnShutterNow">Chụp liền</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-up / Auto VietQR Payment Modal -->
+  <div class="modal" id="topupModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Mua lượt (3.000đ / 1 lượt)</h3>
+        <button type="button" class="icon-btn" id="btnCloseTopup">✕</button>
+      </div>
+      <div class="quota-summary" id="modalQuotaSummary"></div>
+
+      <div id="orderStepSelect">
+        <label class="field-label">Chọn nhanh số lượt cần mua:</label>
+        <div class="pack-grid" id="packGrid">
+          <button type="button" class="pack-btn" data-qty="1"><strong>1 lượt</strong><span>3.000đ</span></button>
+          <button type="button" class="pack-btn active" data-qty="5"><strong>5 lượt</strong><span>15.000đ</span></button>
+          <button type="button" class="pack-btn" data-qty="10"><strong>10 lượt</strong><span>30.000đ</span></button>
+          <button type="button" class="pack-btn" data-qty="20"><strong>20 lượt</strong><span>60.000đ</span></button>
+        </div>
+
+        <label class="field-label" for="customQtyInput">Hoặc nhập số lượt tùy ý (1–500):</label>
+        <div class="redeem-row">
+          <input type="number" id="customQtyInput" min="1" max="500" value="5" />
+          <div class="total-badge" id="orderTotalText">15.000đ</div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-full" id="btnCreateOrder">
+          Tạo mã QR thanh toán tự động
+        </button>
+        <p class="hint-center" id="autoPayNote"></p>
+      </div>
+
+      <div id="orderStepQr" hidden>
+        <div class="qr-box">
+          <img id="qrImage" alt="Mã VietQR thanh toán" />
+          <div class="poll-status" id="pollStatus">
+            <span class="dot"></span> Đang chờ chuyển khoản (tự động duyệt sau 2–5 giây)...
+          </div>
+        </div>
+
+        <div class="bank-info">
+          <div><span>Ngân hàng:</span><strong id="bankCodeTxt">-</strong></div>
+          <div><span>Số TK:</span><strong id="bankAccTxt">-</strong> <button type="button" class="mini-copy" id="btnCopyAcc">Copy</button></div>
+          <div><span>Chủ TK:</span><strong id="bankNameTxt">-</strong></div>
+          <div><span>Số tiền:</span><strong class="accent-txt" id="orderAmountTxt">-</strong></div>
+          <div><span>Nội dung CK:</span><strong class="accent-txt" id="orderCodeTxt">-</strong> <button type="button" class="mini-copy" id="btnCopyMemo">Copy</button></div>
+        </div>
+        <p class="hint-center">⚠️ Vui lòng giữ nguyên <strong>Số tiền</strong> và <strong>Nội dung CK</strong> để hệ thống tự cộng lượt ngay.</p>
+
+        <button type="button" class="btn btn-secondary btn-full" id="btnBackToSelect">Đổi số lượt / Tạo đơn khác</button>
+      </div>
+
+      <div class="divider"><span>Hoặc nhập mã kích hoạt</span></div>
+      <div class="redeem-row">
+        <input type="text" id="redeemCodeInput" placeholder="VD: DTZ-ABCD-1234" autocomplete="off" />
+        <button type="button" class="btn btn-secondary" id="btnRedeem">Nạp mã</button>
+      </div>
+      <p class="contact-line" id="adminContactText"></p>
+    </div>
+  </div>
+
+  <!-- Account Backup / Restore Modal -->
+  <div class="modal" id="backupModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Mã khôi phục tài khoản</h3>
+        <button type="button" class="icon-btn" id="btnCloseBackup">✕</button>
+      </div>
+      <p class="muted-p">Lưu lại mã này để không bị mất lượt đã mua khi đổi máy hoặc xóa cache trình duyệt.</p>
+      <div class="key-box">
+        <code id="accountKeyDisplay">---</code>
+        <button type="button" class="chip-btn" id="btnCopyKey">Sao chép</button>
+      </div>
+      <label class="field-label" for="restoreKeyInput">Khôi phục tài khoản cũ:</label>
+      <div class="redeem-row">
+        <input type="text" id="restoreKeyInput" placeholder="KEY-XXXXXXXXXXXX" autocomplete="off" />
+        <button type="button" class="btn btn-secondary" id="btnRestoreKey">Khôi phục</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login & Panel Modal -->
+  <div class="modal" id="adminModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Chế độ Admin (Không giới hạn)</h3>
+        <button type="button" class="icon-btn" id="btnCloseAdmin">✕</button>
+      </div>
+      <div id="adminLoginBox">
+        <p class="muted-p">Nhập mật khẩu <code>ADMIN_SECRET</code> để dùng thoải mái cả 54 Filter AI &amp; 32 Khung Photobooth không trừ lượt.</p>
+        <div class="redeem-row">
+          <input type="password" id="adminSecretInput" placeholder="Nhập ADMIN_SECRET..." autocomplete="off" />
+          <button type="button" class="btn btn-primary" id="btnAdminLogin">Đăng nhập</button>
+        </div>
+      </div>
+      <div id="adminPanelBox" hidden>
+        <div class="quota-summary">👑 Đang đăng nhập Admin — Không trừ lượt &amp; không watermark</div>
+        <div class="info-box" id="adminStatsBox">Đang tải thống kê...</div>
+        <div class="redeem-row" style="margin-bottom:10px">
+          <input type="number" id="genCodeCredits" min="1" max="1000" value="10" placeholder="Số lượt" />
+          <button type="button" class="btn btn-secondary" id="btnGenCode">Tạo 1 mã nạp</button>
+        </div>
+        <div class="key-box" id="genCodeResult" hidden>
+          <code id="genCodeValue">---</code>
+          <button type="button" class="chip-btn" id="btnCopyGenCode">Copy</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-full" id="btnAdminLogout">Đăng xuất Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="./frames-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

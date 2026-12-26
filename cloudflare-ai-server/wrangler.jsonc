@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dinhtunz",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "FREE_QUOTA": "2",
+    "ENFORCE_IP_FREE_LIMIT": "true",
+    "PRICE_PER_CREDIT": "3000",
+    "ORDER_TTL_MINUTES": "30",
+    "BANK_CODE": "MB",
+    "BANK_ACCOUNT_NO": "CHANGE_ME_SO_TAI_KHOAN",
+    "BANK_ACCOUNT_NAME": "CHANGE_ME_CHU_TAI_KHOAN",
+    "AI_PROVIDER": "gemini",
+    "GEMINI_MODEL": "gemini-2.5-flash-image",
+    "OPENAI_MODEL": "gpt-image-1",
+    "ADMIN_CONTACT": "Hỗ trợ: @dtuandzxyz"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dinhtunz-ai-db",
+      "database_id": "e412c80e-7283-4371-833d-df503851aa4c"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

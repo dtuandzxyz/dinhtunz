@@ -1,0 +1,15 @@
+{
+  "name": "dinhtunz-ai-server",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Server AI Filter riêng trên Cloudflare Workers + D1 (3.000đ/lượt + Tự động duyệt thanh toán VietQR/SePay)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute dinhtunz-ai-db --local --file=./schema.sql",
+    "db:init": "wrangler d1 execute dinhtunz-ai-db --remote --file=./schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
