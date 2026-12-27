@@ -274,7 +274,7 @@ var cameraRollConfig = {
 obj.entries.camera = JSON.stringify(cameraConfig);
 obj.entries.camera_roll = JSON.stringify(cameraRollConfig);
 
-// --- BỘ LỌC & KHUNG CHỈ DÙNG ẢNH TRONG THƯ MỤC LOCKET (58 FRAMES + 35 STICKERS / 36 MỤC) ---
+// --- BỘ LỌC & KHUNG CHỈ DÙNG ẢNH TRONG THƯ MỤC LOCKET (76 FRAMES + 35 STICKERS / 36 MỤC) ---
 // Domain: https://locket.dinhtuanvpbq.workers.dev
 // LƯU Ý: Hãy tắt Cloudflare Access trên Worker nếu muốn app Locket tải được ảnh trực tiếp.
 
