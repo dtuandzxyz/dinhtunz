@@ -7854,13 +7854,13 @@ Object.assign(obj.entries, {
                                                 ]
                                         },
                                         "max_lines": 1,
-                                        "text": " bunniesept nah 🐰 ",
+                                        "text": " dinhtunz tdt 🐰 ",
                                         "text_color": "#77717A",
                                         "type": "static_content"
                                 }
                         },
                         {
-                                "overlay_id": "caption:MinhHiep08",
+                                "overlay_id": "caption:Mount",
                                 "source": "remote",
                                 "caption": {
                                         "background": {
