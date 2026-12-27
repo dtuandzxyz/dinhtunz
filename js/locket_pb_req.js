@@ -475,6 +475,15 @@
       delete headers["Content-Length"];
       delete headers["accept-encoding"];
       delete headers["Accept-Encoding"];
+      delete headers["x-locket-username"];
+      delete headers["X-Locket-Username"];
+
+      try {
+        const savedUser = storeRead("LOCKET_SELF_USERNAME") || storeRead("lk_my_username");
+        if (savedUser) {
+          headers["X-Locket-Username"] = String(savedUser).trim().replace(/^@+/, "");
+        }
+      } catch (e) {}
 
       if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
         $httpClient.post(

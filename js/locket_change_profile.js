@@ -215,7 +215,7 @@
       actual.uid || actual.user_id || actual.id || userNode.uid || userNode.user_id || userNode.id || myUid || ""
     ).trim();
     const uidLower = rawUid.toLowerCase();
-    const username = String(actual.username || userNode.username || "").toLowerCase().trim();
+    const username = String(actual.username || actual.user_name || userNode.username || userNode.user_name || "").toLowerCase().trim();
 
     if (rawUid) {
       if (!myUid) myUid = rawUid;
