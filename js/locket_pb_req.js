@@ -13,7 +13,7 @@
   const TARGET_URL = `https://${FILTER_WORKER_HOST}/generateFilteredImage`;
   const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
 
-  // 1. Map ID sticker (gốc + tên ngắn) & 58 frame sang ID chuẩn
+    // 1. Map ID sticker (gốc + tên ngắn) & 58 frame sang ID chuẩn
   const STICKER_ID_MAP = {
     // --- Stickers ---
     "stk_dio_disco": "disco_lights",
@@ -147,7 +147,39 @@
     "cap_doodle_cute": "cap_doodle_cute",
     "cap_tiktok_live": "cap_tiktok_live",
     "cap_messenger_bubble": "cap_messenger_bubble",
-    "cap_youtube_mini": "cap_youtube_mini"
+    "cap_youtube_mini": "cap_youtube_mini",
+
+    // --- Hello Kitty Frames ---
+    "hk_1photo_01_strawberry_bow": "hk_1photo_01_strawberry_bow",
+    "hk_1photo_02_coquette_ribbon": "hk_1photo_02_coquette_ribbon",
+    "hk_1photo_03_cherry_pastel_y2k": "hk_1photo_03_cherry_pastel_y2k",
+    "hk_1photo_04_dreamy_starlight": "hk_1photo_04_dreamy_starlight",
+    "hk_2photo_01_vertical_stack": "hk_2photo_01_vertical_stack",
+    "hk_2photo_02_horizontal_duo": "hk_2photo_02_horizontal_duo",
+    "hk_2photo_03_diagonal_offset": "hk_2photo_03_diagonal_offset",
+    "hk_2photo_04_filmstrip_duo": "hk_2photo_04_filmstrip_duo",
+    "hk_3photo_01_hero_two_mini": "hk_3photo_01_hero_two_mini",
+    "hk_3photo_02_three_row_strip": "hk_3photo_02_three_row_strip",
+    "hk_3photo_03_l_grid_coquette": "hk_3photo_03_l_grid_coquette",
+    "hk_3photo_04_left_hero_stack": "hk_3photo_04_left_hero_stack",
+    "hk_4photo_01_classic_2x2_gingham": "hk_4photo_01_classic_2x2_gingham",
+    "hk_4photo_02_pastel_filmstrip_2x2": "hk_4photo_02_pastel_filmstrip_2x2",
+    "hk_4photo_03_stairstep_4cut": "hk_4photo_03_stairstep_4cut",
+    "hk_4photo_04_y2k_kawaii_grid": "hk_4photo_04_y2k_kawaii_grid",
+
+    // --- 12 Con Giáp Frames ---
+    "zodiac_01_ty_rat": "zodiac_01_ty_rat",
+    "zodiac_02_suu_ox": "zodiac_02_suu_ox",
+    "zodiac_03_dan_tiger": "zodiac_03_dan_tiger",
+    "zodiac_04_mao_rabbit": "zodiac_04_mao_rabbit",
+    "zodiac_05_thin_dragon": "zodiac_05_thin_dragon",
+    "zodiac_06_ty_snake": "zodiac_06_ty_snake",
+    "zodiac_07_ngo_horse": "zodiac_07_ngo_horse",
+    "zodiac_08_mui_goat": "zodiac_08_mui_goat",
+    "zodiac_09_than_monkey": "zodiac_09_than_monkey",
+    "zodiac_10_dau_rooster": "zodiac_10_dau_rooster",
+    "zodiac_11_tuat_dog": "zodiac_11_tuat_dog",
+    "zodiac_12_hoi_pig": "zodiac_12_hoi_pig"
   };
 
   // 2. Prompt AI tương ứng từng ID chuẩn
@@ -248,7 +280,39 @@
     "cap_doodle_cute": "Keep the exact same pose and subject, framed with playful colorful neon hand-drawn doodles and bubbly Vietnamese title.",
     "cap_tiktok_live": "Keep the exact same pose and subject, framed inside a neon cyan and pink TikTok LIVE broadcast interface.",
     "cap_messenger_bubble": "Keep the exact same pose and subject, framed inside a cute pastel chat message bubble with reactions.",
-    "cap_youtube_mini": "Keep the exact same pose and subject, framed inside a sleek dark YouTube-style mini video player card."
+    "cap_youtube_mini": "Keep the exact same pose and subject, framed inside a sleek dark YouTube-style mini video player card.",
+
+    // --- Hello Kitty Frames ---
+    "hk_1photo_01_strawberry_bow": "Keep the exact same pose and subject, framed in a pink polka-dot scalloped Hello Kitty border with pink bows, cherries, and strawberry.",
+    "hk_1photo_02_coquette_ribbon": "Keep the exact same pose and subject, framed in a pastel pink pearl-beaded coquette Hello Kitty ribbon and heart border.",
+    "hk_1photo_03_cherry_pastel_y2k": "Keep the exact same pose and subject, framed in a pastel pink gingham Y2K Hello Kitty border with cherries, stars, and hearts.",
+    "hk_1photo_04_dreamy_starlight": "Keep the exact same pose and subject, framed in a dreamy pink-to-lavender scalloped Hello Kitty border with crescent moon, clouds, and stars.",
+    "hk_2photo_01_vertical_stack": "Keep the exact same pose and subject, framed in a pink polka-dot Hello Kitty 2-cut vertical stack photobooth layout.",
+    "hk_2photo_02_horizontal_duo": "Keep the exact same pose and subject, framed in a pink gingham Hello Kitty 2-cut side-by-side duo photobooth layout.",
+    "hk_2photo_03_diagonal_offset": "Keep the exact same pose and subject, framed in a pastel pink and lavender Hello Kitty 2-cut diagonal offset collage layout.",
+    "hk_2photo_04_filmstrip_duo": "Keep the exact same pose and subject, framed in a pink striped Hello Kitty 2-cut memory filmstrip layout.",
+    "hk_3photo_01_hero_two_mini": "Keep the exact same pose and subject, framed in a pink striped Hello Kitty 3-cut layout with one wide hero photo and two mini squares.",
+    "hk_3photo_02_three_row_strip": "Keep the exact same pose and subject, framed in a pink gingham Hello Kitty 3-cut vertical filmstrip layout.",
+    "hk_3photo_03_l_grid_coquette": "Keep the exact same pose and subject, framed in a pink gingham Hello Kitty 3-cut L-grid coquette layout.",
+    "hk_3photo_04_left_hero_stack": "Keep the exact same pose and subject, framed in a mint polka-dot Hello Kitty 3-cut layout with a tall left frame and two stacked mini frames.",
+    "hk_4photo_01_classic_2x2_gingham": "Keep the exact same pose and subject, framed in a classic pink gingham Hello Kitty 2x2 photobooth grid.",
+    "hk_4photo_02_pastel_filmstrip_2x2": "Keep the exact same pose and subject, framed in a pastel rainbow Hello Kitty twin filmstrip 2x2 photobooth layout.",
+    "hk_4photo_03_stairstep_4cut": "Keep the exact same pose and subject, framed in a pink polka-dot Hello Kitty staggered 4-cut photobooth grid.",
+    "hk_4photo_04_y2k_kawaii_grid": "Keep the exact same pose and subject, framed in a pastel gradient scalloped Y2K kawaii Hello Kitty 2x2 grid with butterflies.",
+
+    // --- 12 Con Giáp Frames ---
+    "zodiac_01_ty_rat": "Keep the exact same pose and subject, framed in a cream-yellow polka-dot scalloped Year of the Rat zodiac border with cheese and gold coins.",
+    "zodiac_02_suu_ox": "Keep the exact same pose and subject, framed in a warm beige stitched Year of the Ox zodiac border with lucky clovers, bells, and daisies.",
+    "zodiac_03_dan_tiger": "Keep the exact same pose and subject, framed in a peach-orange polka-dot scalloped Year of the Tiger zodiac border with paw prints and stars.",
+    "zodiac_04_mao_rabbit": "Keep the exact same pose and subject, framed in a pastel pink polka-dot scalloped Year of the Rabbit zodiac border with sakura blossoms and crescent moon.",
+    "zodiac_05_thin_dragon": "Keep the exact same pose and subject, framed in a mint-jade stitched Year of the Dragon zodiac border with clouds and gold coins.",
+    "zodiac_06_ty_snake": "Keep the exact same pose and subject, framed in a pastel lavender polka-dot scalloped Year of the Snake zodiac border with blossoms and hearts.",
+    "zodiac_07_ngo_horse": "Keep the exact same pose and subject, framed in a soft peach stitched Year of the Horse zodiac border with golden horseshoes and daisies.",
+    "zodiac_08_mui_goat": "Keep the exact same pose and subject, framed in a pastel sky-blue scalloped Year of the Goat zodiac border with fluffy clouds and daisies.",
+    "zodiac_09_than_monkey": "Keep the exact same pose and subject, framed in a warm coral polka-dot scalloped Year of the Monkey zodiac border with peaches and hearts.",
+    "zodiac_10_dau_rooster": "Keep the exact same pose and subject, framed in a butter-yellow stitched Year of the Rooster zodiac border with coral stars and daisies.",
+    "zodiac_11_tuat_dog": "Keep the exact same pose and subject, framed in a warm cream polka-dot scalloped Year of the Dog zodiac border with paw prints and bones.",
+    "zodiac_12_hoi_pig": "Keep the exact same pose and subject, framed in a strawberry-pink polka-dot scalloped Year of the Pig zodiac border with gold coins, sakura, and bows."
   };
 
   // 3. Đường dẫn trực tiếp tới 94 ảnh PNG trên Cloudflare Worker
@@ -350,7 +414,39 @@
     "cap_doodle_cute": `${WORKER_HOST}/frames/cap_doodle_cute.png`,
     "cap_tiktok_live": `${WORKER_HOST}/frames/cap_tiktok_live.png`,
     "cap_messenger_bubble": `${WORKER_HOST}/frames/cap_messenger_bubble.png`,
-    "cap_youtube_mini": `${WORKER_HOST}/frames/cap_youtube_mini.png`
+    "cap_youtube_mini": `${WORKER_HOST}/frames/cap_youtube_mini.png`,
+
+    // --- Hello Kitty Frames ---
+    "hk_1photo_01_strawberry_bow": `${WORKER_HOST}/frames/hk_1photo_01_strawberry_bow.png`,
+    "hk_1photo_02_coquette_ribbon": `${WORKER_HOST}/frames/hk_1photo_02_coquette_ribbon.png`,
+    "hk_1photo_03_cherry_pastel_y2k": `${WORKER_HOST}/frames/hk_1photo_03_cherry_pastel_y2k.png`,
+    "hk_1photo_04_dreamy_starlight": `${WORKER_HOST}/frames/hk_1photo_04_dreamy_starlight.png`,
+    "hk_2photo_01_vertical_stack": `${WORKER_HOST}/frames/hk_2photo_01_vertical_stack.png`,
+    "hk_2photo_02_horizontal_duo": `${WORKER_HOST}/frames/hk_2photo_02_horizontal_duo.png`,
+    "hk_2photo_03_diagonal_offset": `${WORKER_HOST}/frames/hk_2photo_03_diagonal_offset.png`,
+    "hk_2photo_04_filmstrip_duo": `${WORKER_HOST}/frames/hk_2photo_04_filmstrip_duo.png`,
+    "hk_3photo_01_hero_two_mini": `${WORKER_HOST}/frames/hk_3photo_01_hero_two_mini.png`,
+    "hk_3photo_02_three_row_strip": `${WORKER_HOST}/frames/hk_3photo_02_three_row_strip.png`,
+    "hk_3photo_03_l_grid_coquette": `${WORKER_HOST}/frames/hk_3photo_03_l_grid_coquette.png`,
+    "hk_3photo_04_left_hero_stack": `${WORKER_HOST}/frames/hk_3photo_04_left_hero_stack.png`,
+    "hk_4photo_01_classic_2x2_gingham": `${WORKER_HOST}/frames/hk_4photo_01_classic_2x2_gingham.png`,
+    "hk_4photo_02_pastel_filmstrip_2x2": `${WORKER_HOST}/frames/hk_4photo_02_pastel_filmstrip_2x2.png`,
+    "hk_4photo_03_stairstep_4cut": `${WORKER_HOST}/frames/hk_4photo_03_stairstep_4cut.png`,
+    "hk_4photo_04_y2k_kawaii_grid": `${WORKER_HOST}/frames/hk_4photo_04_y2k_kawaii_grid.png`,
+
+    // --- 12 Con Giáp Frames ---
+    "zodiac_01_ty_rat": `${WORKER_HOST}/frames/zodiac_01_ty_rat.png`,
+    "zodiac_02_suu_ox": `${WORKER_HOST}/frames/zodiac_02_suu_ox.png`,
+    "zodiac_03_dan_tiger": `${WORKER_HOST}/frames/zodiac_03_dan_tiger.png`,
+    "zodiac_04_mao_rabbit": `${WORKER_HOST}/frames/zodiac_04_mao_rabbit.png`,
+    "zodiac_05_thin_dragon": `${WORKER_HOST}/frames/zodiac_05_thin_dragon.png`,
+    "zodiac_06_ty_snake": `${WORKER_HOST}/frames/zodiac_06_ty_snake.png`,
+    "zodiac_07_ngo_horse": `${WORKER_HOST}/frames/zodiac_07_ngo_horse.png`,
+    "zodiac_08_mui_goat": `${WORKER_HOST}/frames/zodiac_08_mui_goat.png`,
+    "zodiac_09_than_monkey": `${WORKER_HOST}/frames/zodiac_09_than_monkey.png`,
+    "zodiac_10_dau_rooster": `${WORKER_HOST}/frames/zodiac_10_dau_rooster.png`,
+    "zodiac_11_tuat_dog": `${WORKER_HOST}/frames/zodiac_11_tuat_dog.png`,
+    "zodiac_12_hoi_pig": `${WORKER_HOST}/frames/zodiac_12_hoi_pig.png`
   };
 
   // --- Helpers: Lưu trữ (Shadowrocket / Surge / Quantumult X) ---
@@ -403,7 +499,10 @@
     const match = lower.match(/^(?:pb|tet|trend)([1-4])_/);
     if (match) return Number(match[1]);
 
-    if (lower.startsWith("cap_") || lower.startsWith("pb_single_") || lower.startsWith("khung_")) return 1;
+    const hkMatch = lower.match(/^hk_([1-4])photo_/);
+    if (hkMatch) return Number(hkMatch[1]);
+
+    if (lower.startsWith("cap_") || lower.startsWith("pb_single_") || lower.startsWith("khung_") || lower.startsWith("zodiac_")) return 1;
     if (LEGACY_4SHOT_RE.test(lower)) return 4;
     if (LEGACY_OVERLAY_RE.test(lower)) return 1;
 
