@@ -594,59 +594,8 @@
         }
       } catch (e) {}
 
-      if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
-        $httpClient.post(
-          {
-            url: TARGET_URL,
-            headers: headers,
-            body: $request.body || "",
-            timeout: 55
-          },
-          function (err, resp, data) {
-            if (err) {
-              console.log("[Locket_PB] Worker error: " + err);
-              return $done({
-                response: {
-                  status: 502,
-                  headers: { "Content-Type": "application/json; charset=utf-8" },
-                  body: JSON.stringify({ error: String(err) })
-                }
-              });
-            }
-
-            let outBody = data || "";
-            const outStatus = (resp && (resp.status || resp.statusCode)) || 200;
-            try {
-              if (outBody && typeof outBody === "string") {
-                const parsed = JSON.parse(outBody);
-                if (parsed && typeof parsed === "object") {
-                  delete parsed.error;
-                  delete parsed.errors;
-                  if (parsed.result && typeof parsed.result === "object") {
-                    delete parsed.result.error;
-                    delete parsed.result.errors;
-                  }
-                  outBody = JSON.stringify(parsed);
-                }
-              }
-            } catch (e) {}
-
-            return $done({
-              response: {
-                status: outStatus,
-                headers: {
-                  "Content-Type": "application/json; charset=utf-8",
-                  "Access-Control-Allow-Origin": "*",
-                  "Cache-Control": "no-store"
-                },
-                body: outBody || "{}"
-              }
-            });
-          }
-        );
-        return;
-      }
-
+      // Chuyển hướng trực tiếp sang Worker để tương thích mọi bản Shadowrocket (kể cả bản mới trên iOS 26)
+      // Không dùng $httpClient.post + $done({ response }) vì dễ lỗi / treo phản hồi trên Shadowrocket mới.
       headers["Host"] = FILTER_WORKER_HOST;
       return $done({
         url: TARGET_URL,
