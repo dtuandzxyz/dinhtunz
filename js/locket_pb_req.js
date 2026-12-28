@@ -631,15 +631,16 @@
               }
             } catch (e) {}
 
+            const finalBody = outBody || "{}";
             return $done({
               response: {
                 status: outStatus,
                 headers: {
-                  "Content-Type": "application/json; charset=utf-8",
-                  "Access-Control-Allow-Origin": "*",
-                  "Cache-Control": "no-store"
+                  "content-type": "application/json; charset=utf-8",
+                  "content-length": String(finalBody.length),
+                  "cache-control": "no-store"
                 },
-                body: outBody || "{}"
+                body: finalBody
               }
             });
           }
