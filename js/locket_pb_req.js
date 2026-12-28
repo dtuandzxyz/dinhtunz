@@ -13,7 +13,7 @@
   const TARGET_URL = `https://${FILTER_WORKER_HOST}/generateFilteredImage`;
   const URL_FIELDS = ["outputUrl", "output_url", "url", "imageUrl", "image_url"];
 
-    // 1. Map ID sticker (gốc + tên ngắn) & 58 frame sang ID chuẩn
+  // 1. Map ID sticker (gốc + tên ngắn) & 58 frame sang ID chuẩn
   const STICKER_ID_MAP = {
     // --- Stickers ---
     "stk_dio_disco": "disco_lights",
@@ -567,15 +567,25 @@
     try {
       if (typeof $request === "undefined" || !$request) return $done({});
 
-      const headers = Object.assign({}, $request.headers || {});
-      delete headers["host"];
-      delete headers["Host"];
-      delete headers["content-length"];
-      delete headers["Content-Length"];
-      delete headers["accept-encoding"];
-      delete headers["Accept-Encoding"];
-      delete headers["x-locket-username"];
-      delete headers["X-Locket-Username"];
+      const headers = {};
+      const rawHeaders = $request.headers || {};
+      const DROP_HEADERS = new Set([
+        "host",
+        "content-length",
+        "accept-encoding",
+        "connection",
+        "keep-alive",
+        "transfer-encoding",
+        "proxy-connection",
+        "x-locket-username"
+      ]);
+      for (const hk in rawHeaders) {
+        if (!Object.prototype.hasOwnProperty.call(rawHeaders, hk)) continue;
+        const lowerKey = hk.toLowerCase();
+        // Bỏ pseudo-header HTTP/2 (:method, :path, :authority, :scheme) và header gây lỗi trên Shadowrocket mới
+        if (lowerKey.startsWith(":") || DROP_HEADERS.has(lowerKey)) continue;
+        headers[hk] = rawHeaders[hk];
+      }
 
       try {
         const savedUser = storeRead("LOCKET_SELF_USERNAME") || storeRead("lk_my_username");
@@ -604,14 +614,32 @@
               });
             }
 
+            let outBody = data || "";
+            const outStatus = (resp && (resp.status || resp.statusCode)) || 200;
+            try {
+              if (outBody && typeof outBody === "string") {
+                const parsed = JSON.parse(outBody);
+                if (parsed && typeof parsed === "object") {
+                  delete parsed.error;
+                  delete parsed.errors;
+                  if (parsed.result && typeof parsed.result === "object") {
+                    delete parsed.result.error;
+                    delete parsed.result.errors;
+                  }
+                  outBody = JSON.stringify(parsed);
+                }
+              }
+            } catch (e) {}
+
             return $done({
               response: {
-                status: (resp && resp.status) || 200,
+                status: outStatus,
                 headers: {
                   "Content-Type": "application/json; charset=utf-8",
-                  "Access-Control-Allow-Origin": "*"
+                  "Access-Control-Allow-Origin": "*",
+                  "Cache-Control": "no-store"
                 },
-                body: data || "{}"
+                body: outBody || "{}"
               }
             });
           }
@@ -635,11 +663,16 @@
   // =========================================================================
   try {
     if ($response && $response.body) {
-      let resObj = {};
+      let resObj = null;
       try {
         resObj = JSON.parse($response.body);
       } catch (e) {
-        resObj = {};
+        // Không ghi đè thành {} nếu body không phải JSON hợp lệ
+        return $done({});
+      }
+
+      if (!resObj || typeof resObj !== "object") {
+        return $done({});
       }
 
       delete resObj.error;
@@ -653,7 +686,8 @@
         status: 200,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*"
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-store"
         },
         body: JSON.stringify(resObj)
       });
