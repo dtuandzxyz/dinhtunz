@@ -614,45 +614,56 @@
               });
             }
 
-            let outBody = data || "";
-            const outStatus = (resp && (resp.status || resp.statusCode)) || 200;
+            let outBody = "";
+            const outStatus = Number((resp && (resp.status || resp.statusCode)) || 200);
             try {
-              if (outBody && typeof outBody === "string") {
-                const parsed = JSON.parse(outBody);
-                if (parsed && typeof parsed === "object") {
-                  delete parsed.error;
-                  delete parsed.errors;
-                  const resNode = parsed.result && typeof parsed.result === "object" ? parsed.result : parsed;
-                  delete resNode.error;
-                  delete resNode.errors;
-                  const outUrl =
-                    resNode.outputUrl ||
-                    resNode.output_url ||
-                    (resNode.data && (resNode.data.outputUrl || resNode.data.output_url)) ||
-                    "";
-                  if (outUrl) {
-                    outBody = JSON.stringify({
-                      result: {
-                        outputUrl: outUrl,
-                        output_url: outUrl,
-                        url: outUrl,
-                        imageUrl: outUrl,
-                        image_url: outUrl,
-                        productUrl: null
-                      }
-                    });
-                  } else {
-                    outBody = JSON.stringify(parsed);
-                  }
+              const parsed =
+                typeof data === "string"
+                  ? JSON.parse(data)
+                  : data && typeof data === "object"
+                  ? data
+                  : null;
+              if (parsed && typeof parsed === "object") {
+                delete parsed.error;
+                delete parsed.errors;
+                const resNode = parsed.result && typeof parsed.result === "object" ? parsed.result : parsed;
+                delete resNode.error;
+                delete resNode.errors;
+                const outUrl =
+                  resNode.outputUrl ||
+                  resNode.output_url ||
+                  resNode.url ||
+                  resNode.imageUrl ||
+                  resNode.image_url ||
+                  (resNode.data &&
+                    (resNode.data.outputUrl ||
+                      resNode.data.output_url ||
+                      resNode.data.url ||
+                      resNode.data.imageUrl ||
+                      resNode.data.image_url)) ||
+                  "";
+                if (outUrl) {
+                  outBody = JSON.stringify({
+                    result: {
+                      outputUrl: String(outUrl),
+                      productUrl: null
+                    }
+                  });
+                } else {
+                  outBody = JSON.stringify(parsed);
                 }
+              } else if (typeof data === "string") {
+                outBody = data;
               }
-            } catch (e) {}
+            } catch (e) {
+              outBody = typeof data === "string" ? data : "";
+            }
 
             return $done({
               response: {
                 status: outStatus,
                 headers: {
-                  "content-type": "application/json; charset=utf-8"
+                  "Content-Type": "application/json; charset=utf-8"
                 },
                 body: outBody || "{}"
               }
