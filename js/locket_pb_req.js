@@ -622,25 +622,39 @@
                 if (parsed && typeof parsed === "object") {
                   delete parsed.error;
                   delete parsed.errors;
-                  if (parsed.result && typeof parsed.result === "object") {
-                    delete parsed.result.error;
-                    delete parsed.result.errors;
+                  const resNode = parsed.result && typeof parsed.result === "object" ? parsed.result : parsed;
+                  delete resNode.error;
+                  delete resNode.errors;
+                  const outUrl =
+                    resNode.outputUrl ||
+                    resNode.output_url ||
+                    (resNode.data && (resNode.data.outputUrl || resNode.data.output_url)) ||
+                    "";
+                  if (outUrl) {
+                    outBody = JSON.stringify({
+                      result: {
+                        outputUrl: outUrl,
+                        output_url: outUrl,
+                        url: outUrl,
+                        imageUrl: outUrl,
+                        image_url: outUrl,
+                        productUrl: null
+                      }
+                    });
+                  } else {
+                    outBody = JSON.stringify(parsed);
                   }
-                  outBody = JSON.stringify(parsed);
                 }
               }
             } catch (e) {}
 
-            const finalBody = outBody || "{}";
             return $done({
               response: {
                 status: outStatus,
                 headers: {
-                  "content-type": "application/json; charset=utf-8",
-                  "content-length": String(finalBody.length),
-                  "cache-control": "no-store"
+                  "content-type": "application/json; charset=utf-8"
                 },
-                body: finalBody
+                body: outBody || "{}"
               }
             });
           }
