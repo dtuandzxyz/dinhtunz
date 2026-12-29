@@ -560,165 +560,141 @@
     }
   }
 
+  const PB_REQ_STORE_KEY = "LOCKET_PB_LAST_REQ";
+
+  function extractSafeHeaders(rawHeaders) {
+    const headers = {};
+    const DROP_HEADERS = new Set([
+      "host",
+      "content-length",
+      "accept-encoding",
+      "connection",
+      "keep-alive",
+      "transfer-encoding",
+      "proxy-connection",
+      "x-locket-username"
+    ]);
+    for (const hk in rawHeaders || {}) {
+      if (!Object.prototype.hasOwnProperty.call(rawHeaders, hk)) continue;
+      const lowerKey = hk.toLowerCase();
+      if (lowerKey.startsWith(":") || DROP_HEADERS.has(lowerKey)) continue;
+      headers[hk] = rawHeaders[hk];
+    }
+    try {
+      const savedUser = storeRead("LOCKET_SELF_USERNAME") || storeRead("lk_my_username");
+      if (savedUser) {
+        headers["X-Locket-Username"] = String(savedUser).trim().replace(/^@+/, "");
+      }
+    } catch (e) {}
+    return headers;
+  }
+
+  function formatFilterBody(data) {
+    try {
+      const parsed =
+        typeof data === "string"
+          ? JSON.parse(data)
+          : data && typeof data === "object"
+          ? data
+          : null;
+      if (parsed && typeof parsed === "object") {
+        delete parsed.error;
+        delete parsed.errors;
+        const resNode = parsed.result && typeof parsed.result === "object" ? parsed.result : parsed;
+        delete resNode.error;
+        delete resNode.errors;
+        const outUrl =
+          resNode.outputUrl ||
+          resNode.output_url ||
+          resNode.url ||
+          resNode.imageUrl ||
+          resNode.image_url ||
+          (resNode.data &&
+            (resNode.data.outputUrl ||
+              resNode.data.output_url ||
+              resNode.data.url ||
+              resNode.data.imageUrl ||
+              resNode.data.image_url)) ||
+          "";
+        if (outUrl) {
+          return JSON.stringify({
+            result: {
+              outputUrl: String(outUrl),
+              productUrl: null
+            }
+          });
+        }
+        return JSON.stringify(parsed);
+      }
+    } catch (e) {}
+    return typeof data === "string" ? data : "{}";
+  }
+
   // =========================================================================
-  // 1. CHIỀU REQUEST: GỬI THẲNG POST SANG WORKER BẰNG $httpClient (CHẶN LÊN LOCKET)
+  // 1. CHIỀU REQUEST: LƯU REQUEST (~2KB) ĐỂ XỬ LÝ Ở CHIỀU RESPONSE
+  //    (Tránh gọi $done({ response }) trực tiếp trong http-request trên HTTP/2)
   // =========================================================================
   if (typeof $response === "undefined") {
     try {
       if (typeof $request === "undefined" || !$request) return $done({});
+      const headers = extractSafeHeaders($request.headers || {});
+      storeWrite(
+        PB_REQ_STORE_KEY,
+        JSON.stringify({
+          headers: headers,
+          body: $request.body || "",
+          ts: Date.now()
+        })
+      );
+    } catch (e) {
+      console.log("[Locket_PB_Req] Exception: " + e);
+    }
+    return $done({});
+  }
 
-      const headers = {};
-      const rawHeaders = $request.headers || {};
-      const DROP_HEADERS = new Set([
-        "host",
-        "content-length",
-        "accept-encoding",
-        "connection",
-        "keep-alive",
-        "transfer-encoding",
-        "proxy-connection",
-        "x-locket-username"
-      ]);
-      for (const hk in rawHeaders) {
-        if (!Object.prototype.hasOwnProperty.call(rawHeaders, hk)) continue;
-        const lowerKey = hk.toLowerCase();
-        // Bỏ pseudo-header HTTP/2 (:method, :path, :authority, :scheme) và header gây lỗi trên Shadowrocket mới
-        if (lowerKey.startsWith(":") || DROP_HEADERS.has(lowerKey)) continue;
-        headers[hk] = rawHeaders[hk];
-      }
-
+  // =========================================================================
+  // 2. CHIỀU RESPONSE: GỌI WORKER BẰNG REQUEST ĐÃ LƯU & GHI ĐÈ HTTP 200
+  // =========================================================================
+  try {
+    const rawSaved = storeRead(PB_REQ_STORE_KEY);
+    if (rawSaved) {
+      let saved = null;
       try {
-        const savedUser = storeRead("LOCKET_SELF_USERNAME") || storeRead("lk_my_username");
-        if (savedUser) {
-          headers["X-Locket-Username"] = String(savedUser).trim().replace(/^@+/, "");
-        }
+        saved = JSON.parse(rawSaved);
       } catch (e) {}
 
-      if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
-        $httpClient.post(
-          {
-            url: TARGET_URL,
-            headers: headers,
-            body: $request.body || "",
-            timeout: 35
-          },
-          function (err, resp, data) {
-            if (err) {
-              console.log("[Locket_PB] Worker error: " + err);
-              return $done({
-                response: {
-                  status: 502,
-                  headers: { "Content-Type": "application/json; charset=utf-8" },
-                  body: JSON.stringify({ error: String(err) })
-                }
-              });
-            }
-
-            let outBody = "";
-            const outStatus = Number((resp && (resp.status || resp.statusCode)) || 200);
-            try {
-              const parsed =
-                typeof data === "string"
-                  ? JSON.parse(data)
-                  : data && typeof data === "object"
-                  ? data
-                  : null;
-              if (parsed && typeof parsed === "object") {
-                delete parsed.error;
-                delete parsed.errors;
-                const resNode = parsed.result && typeof parsed.result === "object" ? parsed.result : parsed;
-                delete resNode.error;
-                delete resNode.errors;
-                const outUrl =
-                  resNode.outputUrl ||
-                  resNode.output_url ||
-                  resNode.url ||
-                  resNode.imageUrl ||
-                  resNode.image_url ||
-                  (resNode.data &&
-                    (resNode.data.outputUrl ||
-                      resNode.data.output_url ||
-                      resNode.data.url ||
-                      resNode.data.imageUrl ||
-                      resNode.data.image_url)) ||
-                  "";
-                if (outUrl) {
-                  outBody = JSON.stringify({
-                    result: {
-                      outputUrl: String(outUrl),
-                      productUrl: null
-                    }
-                  });
-                } else {
-                  outBody = JSON.stringify(parsed);
-                }
-              } else if (typeof data === "string") {
-                outBody = data;
+      if (saved && saved.body && Date.now() - Number(saved.ts || 0) < 60000) {
+        if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
+          $httpClient.post(
+            {
+              url: TARGET_URL,
+              headers: saved.headers || { "Content-Type": "application/json" },
+              body: saved.body,
+              timeout: 35
+            },
+            function (err, resp, data) {
+              if (err) {
+                console.log("[Locket_PB_Res] Worker error: " + err);
+                return $done({});
               }
-            } catch (e) {
-              outBody = typeof data === "string" ? data : "";
-            }
-
-            return $done({
-              response: {
+              const outStatus = Number((resp && (resp.status || resp.statusCode)) || 200);
+              const outBody = formatFilterBody(data);
+              return $done({
                 status: outStatus,
                 headers: {
                   "Content-Type": "application/json; charset=utf-8"
                 },
                 body: outBody || "{}"
-              }
-            });
-          }
-        );
-        return;
+              });
+            }
+          );
+          return;
+        }
       }
-
-      headers["Host"] = FILTER_WORKER_HOST;
-      return $done({
-        url: TARGET_URL,
-        headers: headers
-      });
-    } catch (e) {
-      console.log("[Locket_PB] Exception: " + e);
-      return $done({});
     }
+  } catch (e) {
+    console.log("[Locket_PB_Res] Exception: " + e);
   }
-
-  // =========================================================================
-  // 2. CHIỀU RESPONSE: XÓA TRƯỜNG LỖI & CHUẨN HÓA PHẢN HỒI HTTP 200
-  // =========================================================================
-  try {
-    if ($response && $response.body) {
-      let resObj = null;
-      try {
-        resObj = JSON.parse($response.body);
-      } catch (e) {
-        // Không ghi đè thành {} nếu body không phải JSON hợp lệ
-        return $done({});
-      }
-
-      if (!resObj || typeof resObj !== "object") {
-        return $done({});
-      }
-
-      delete resObj.error;
-      delete resObj.errors;
-      if (resObj.result && typeof resObj.result === "object") {
-        delete resObj.result.error;
-        delete resObj.result.errors;
-      }
-
-      return $done({
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "no-store"
-        },
-        body: JSON.stringify(resObj)
-      });
-    }
-  } catch (e) {}
 
   return $done({});
 })();
